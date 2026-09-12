@@ -7,6 +7,80 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-12
+
+### Hiba: Discoverben "Ismeretlen szerző" és nincs ikon a helyben telepített .deb-nél
+
+**Tünet:** A helyben (nem repóból) telepített `.deb` csomagnál a KDE
+Discoverben a Leírás rendben megjelent, a verziószám is, de a Szerző és a
+License mező "Ismeretlen"-t mutatott, ikon pedig egyáltalán nem jelent
+meg. Sem a `.desktop` fájl `Icon=` sora, sem a `control` fájl `Maintainer`
+mezője nem hibás formátumú volt.
+
+**Ok:** A Discover ezeket a mezőket nem a dpkg `control`-ból olvassa, hanem
+AppStream komponens-metaadatból (`/usr/share/metainfo/*.metainfo.xml`) —
+a csomagnak viszont egyáltalán nem volt ilyen fájlja, így nem volt honnan
+kiolvasnia sem a szerzőt, sem a licencet, sem az ikont.
+
+**Javítás:** Felvéve `packaging/deb/root/usr/share/metainfo/
+org.szaboger.monitor-config.metainfo.xml`, benne fejlesztő névvel,
+`project_license`-szel (`LicenseRef-proprietary`, mivel privát, nem
+publikált szoftver), és a `.desktop`-ban is használt
+`preferences-desktop-display` stock ikonnal (ez a Breeze témából jön, így
+teljesen offline is működik, nem kell hozzá saját ikonfájlt csomagolni).
+A `postinst`-be bekerült egy `appstreamcli refresh-cache --force` hívás
+is, hogy ne a rendszer `appstream` csomagjának trigger-időzítésén
+múljon, mikor frissül a gyorsítótár.
+
+**Eredmény:** Telepítés után a Discover "Telepítve" listájában a program
+egyáltalán meg sem jelent — ez már a Discovernek a kézzel/`apt install
+./valami.deb`-bel (nem repóból) telepített csomagokkal szembeni saját
+korlátja, nem javítható a csomag oldaláról. A metaadat attól még helyes és
+hasznos marad (pl. egy jövőbeli Discover-verziónál vagy más AppStream-
+tudatos eszköznél).
+
+### PyQt5 → PySide6 migráció elmaradt maradványai
+
+A GUI korábban átállt PyQt5-ről PySide6-ra, de ennek több nyoma kimaradt:
+
+- a `packaging/deb/control` még `python3-pyqt5`-öt kérte `Depends`-ben,
+  holott a teljes GUI-kód (`main_window.py`, `setup_dialog.py`,
+  `troubleshoot_window.py`) már csak `PySide6`-ot importál → javítva a
+  moduláris `python3-pyside6.qtcore`/`qtgui`/`qtwidgets` csomagokra;
+- `packaging/deb/root/usr/share/monitor-config/monitor_config.py` egy
+  951 soros, sehonnan nem hivatkozott, még PyQt5-ös régi egyfájlos
+  verzió volt, ami minden build-nél feleslegesen bekerült a `.deb`-be →
+  törölve;
+- `install.sh` és `install-venv.sh` még `pip install PyQt5`-öt futtatott
+  volna a venv-be, ami a mai kóddal `ModuleNotFoundError`-ral elszállt
+  volna → javítva `PySide6`-ra;
+- a `README.md` függőséglistája is PyQt5-öt írt még.
+
+### Lintian hibák a .deb csomagon (GDebi jelezte, exit code 2)
+
+- `Depends`-ből kivéve a `bash`-t (essential csomag, sosem hiányzik,
+  felesleges kiírni);
+- az `/etc/apt/sources.list.d/...sources` fájl felvéve `DEBIAN/conffiles`-be
+  (különben dpkg nem kezelte volna konfigfájlként);
+- felvéve `/usr/share/doc/monitor-config/copyright` (hiányzott, minden
+  Debian csomagnál kötelező) és egy build-időben, a `VERSION`-nel
+  szinkronban generált `changelog.gz` (szigorú `dpkg-parsechangelog`
+  formátumban — ezért nem a szabadszöveges `changelog.md` került be
+  ide, csak egy arra mutató bejegyzés);
+- a munkakönyvtárban az umask miatt csoport-írhatóvá vált néhány fájl
+  (`edp-blank.sh`, a systemd unit, a keyring, a sources fájl) jogai
+  vissza lettek állítva 0755/0644-re, mert a csomagoló script (`cp -a`)
+  a tényleges fájlrendszeri módot másolja át, nem a git által tárolt
+  módot;
+- lintian override + indoklás a három szándékosan meghagyott jelzésre:
+  saját (privát LOQ-) apt-repó telepítése a csomagból, nincs man page,
+  nincs publikus honlap-URL az AppStream metaadatban.
+
+Emellett a `build_deb.sh`-ban javítva egy apró eltérés (a kiírt "Elkészült"
+útvonal nem tartalmazta a verziószámot, a ténylegesen létrehozott fájl
+igen), és mostantól a `__pycache__` mappák sem kerülnek be a csomagba.
+
+
 ## 2026-08-19
 
 ### Hiba: symlinkelt plasmoid nem jelent meg a "Widgetek hozzáadása" listában
