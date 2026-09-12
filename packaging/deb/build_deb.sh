@@ -24,6 +24,7 @@ cp packaging/deb/control "$BUILD_DIR/DEBIAN/control"
 sed -i "s/@VERSION@/${VERSION}/" "$BUILD_DIR/DEBIAN/control"
 cp packaging/deb/postinst "$BUILD_DIR/DEBIAN/postinst"
 cp packaging/deb/prerm "$BUILD_DIR/DEBIAN/prerm"
+cp packaging/deb/conffiles "$BUILD_DIR/DEBIAN/conffiles"
 cp -a packaging/deb/root/. "$BUILD_DIR/"
 
 # Programfájlok csomagolása
@@ -32,6 +33,24 @@ mkdir -p "$BUILD_DIR/usr/share/monitor-config"
 cp main.py "$BUILD_DIR/usr/share/monitor-config/main.py"
 cp -a monitor_config "$BUILD_DIR/usr/share/monitor-config/"
 find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -name "__pycache__" -type d -exec rm -rf {} +
+
+# Debian doksik: copyright + changelog (lintian ezeket minden csomagnál elvárja).
+# A changelog.gz-nek szigorú "dpkg-parsechangelog" formátumúnak kell lennie,
+# ezért ez NEM a szabad szöveges changelog.md-ből készül (az a részletes,
+# hibakereséshez való napló, ld. changelog.md) -- itt csak egy minimális,
+# mindig a VERSION-nel szinkronban generált bejegyzés kerül be, ami a
+# részletekért a changelog.md-re mutat.
+mkdir -p "$BUILD_DIR/usr/share/doc/monitor-config"
+cp packaging/deb/copyright "$BUILD_DIR/usr/share/doc/monitor-config/copyright"
+mkdir -p "$BUILD_DIR/usr/share/lintian/overrides"
+cp packaging/deb/lintian-overrides "$BUILD_DIR/usr/share/lintian/overrides/${PACKAGE_NAME}"
+{
+    echo "${PACKAGE_NAME} (${VERSION}) thinkpad-local; urgency=medium"
+    echo
+    echo "  * Részletes változásnapló: changelog.md (a projekt gyökerében)."
+    echo
+    echo " -- Gergely Szabó <szaboger@example.com>  $(date -R)"
+} | gzip -9n > "$BUILD_DIR/usr/share/doc/monitor-config/changelog.gz"
 
 find "$BUILD_DIR" -type d -exec chmod 755 {} \;
 
@@ -42,6 +61,10 @@ chmod 755 "$BUILD_DIR/usr/bin/monitor-config"
 chmod 644 "$BUILD_DIR/usr/share/monitor-config/main.py"
 find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -type f -exec chmod 644 {} \;
 find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -type d -exec chmod 755 {} \;
+chmod 644 "$BUILD_DIR/usr/share/doc/monitor-config/copyright"
+chmod 644 "$BUILD_DIR/usr/share/doc/monitor-config/changelog.gz"
+chmod 644 "$BUILD_DIR/usr/share/lintian/overrides/${PACKAGE_NAME}"
+chmod 644 "$BUILD_DIR/DEBIAN/conffiles"
 chmod 644 "$BUILD_DIR/usr/share/applications/monitor-config.desktop"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/metadata.json"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/contents/ui/main.qml"

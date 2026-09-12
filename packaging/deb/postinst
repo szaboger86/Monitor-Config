@@ -18,4 +18,14 @@ elif command -v kbuildsycoca5 >/dev/null 2>&1; then
     kbuildsycoca5 --noincremental >/dev/null 2>&1 || true
 fi
 
+# A csomag /usr/share/metainfo alá tesz egy AppStream metaadatfájlt, hogy a
+# Discover ki tudja írni a szerzőt és az ikont. Ezt normál esetben az
+# "appstream" csomag dpkg triggere frissíti automatikusan, de ha az a
+# csomag nincs telepítve (vagy a trigger még nem futott le), a Discover
+# a régi/hiányzó gyorsítótárat mutatná -- ezért itt is kikényszerítjük,
+# ha elérhető a parancs.
+if command -v appstreamcli >/dev/null 2>&1; then
+    appstreamcli refresh-cache --force >/dev/null 2>&1 || true
+fi
+
 exit 0

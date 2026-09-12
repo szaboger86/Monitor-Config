@@ -1,0 +1,12 @@
+# Ez a csomag szándékosan telepíti a saját (LOQ-gépen futó) privát
+# apt-repó forrásfájlját -- ez nem publikus Debian-archívumba szánt
+# csomag, ahol ezt a policy tiltaná.
+monitor-config: package-installs-apt-sources [etc/apt/sources.list.d/monitor-config-loq.sources]
+
+# Kicsi, saját használatra készült grafikus segédprogram, nincs hozzá
+# kézikönyv (a --help elég a parancssoros használathoz).
+monitor-config: no-manual-page [usr/bin/monitor-config]
+
+# Privát, nem publikált projekt, nincs (és egyelőre nem is lesz) publikus
+# projekt-honlapja, amire az AppStream metaadat mutathatna.
+monitor-config: appstream-metadata-validation-failed Problems reported by "appstreamcli validate-tree".

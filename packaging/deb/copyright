@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: monitor-config
+Source: privát, helyi projekt, nincs publikus forrás
+
+Files: *
+Copyright: 2026, Gergely Szabó <szaboger@example.com>
+License: LicenseRef-proprietary
+
+License: LicenseRef-proprietary
+ Ez egy privát, kizárólag saját (helyi) használatra készült szoftver,
+ nem kerül nyilvános terjesztésre. Minden jog fenntartva.

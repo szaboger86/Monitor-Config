@@ -11,9 +11,11 @@
         </p>
     </description>
     <metadata_license>CC0-1.0</metadata_license>
+    <project_license>LicenseRef-proprietary</project_license>
     <developer id="io.github.szaboger">
-        <name>Szabó Gergely</name>
+        <name>Gergely Szabó</name>
     </developer>
+    <developer_name>Gergely Szabó</developer_name>
     <launchable type="desktop-id">monitor-config.desktop</launchable>
     <icon type="stock">preferences-desktop-display</icon>
     <categories>
