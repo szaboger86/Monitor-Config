@@ -251,6 +251,7 @@ class MainWindow(QWidget):
         self.troubleshoot_window: TroubleshootWindow | None = None
 
         self.setWindowTitle(get_window_title(DRY_RUN))
+        self.setWindowIcon(QIcon.fromTheme("video-display"))
         self.setMinimumWidth(820)
         self.resize(880, 480)
 
