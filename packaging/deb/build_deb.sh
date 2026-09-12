@@ -31,6 +31,7 @@ mkdir -p "$BUILD_DIR/usr/share/monitor-config"
 
 cp main.py "$BUILD_DIR/usr/share/monitor-config/main.py"
 cp -a monitor_config "$BUILD_DIR/usr/share/monitor-config/"
+find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -name "__pycache__" -type d -exec rm -rf {} +
 
 find "$BUILD_DIR" -type d -exec chmod 755 {} \;
 
@@ -45,7 +46,7 @@ chmod 644 "$BUILD_DIR/usr/share/applications/monitor-config.desktop"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/metadata.json"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/contents/ui/main.qml"
 
-dpkg-deb --root-owner-group --build "$BUILD_DIR" "$OUTPUT_DIR/${PACKAGE_NAME}_all.deb"
+dpkg-deb --root-owner-group --build "$BUILD_DIR" "$OUTPUT_DIR/${PACKAGE_NAME}_${VERSION}_all.deb"
 
 echo
 echo "Elkészült:"

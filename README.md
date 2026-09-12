@@ -2,7 +2,7 @@
 
 Részletesebb hibaleírás - Napló: [changelog.md](changelog.md)
 
-A **Monitor-config** egy saját használatra készült, PyQt5-alapú kijelzőprofil-váltó KDE Plasma környezethez.
+A **Monitor-config** egy saját használatra készült, PySide6-alapú kijelzőprofil-váltó KDE Plasma környezethez.
 
 A program célja, hogy a laptop kijelzője, a TV és a Soundbar között gyorsan, biztonságosan és ismételhetően lehessen váltani anélkül, hogy minden alkalommal kézzel kellene `kscreen-doctor` parancsokat futtatni.
 
@@ -182,14 +182,14 @@ Főbb futási függőségek:
 
 ```text
 Python 3
-PyQt5
+PySide6
 kscreen-doctor
 ```
 
 Debian / KDE alatt szükséges csomagok például:
 
 ```bash
-sudo apt install python3-pyqt5 libkscreen-bin
+sudo apt install python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtwidgets libkscreen-bin
 ```
 
 Értesítésekhez és kapcsolódó integrációhoz szükség lehet még:

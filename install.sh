@@ -19,12 +19,12 @@ cd "$SCRIPT_DIR"
 echo "== 1/5: rendszercsomagok =="
 sudo apt install -y python3-venv libkscreen-bin libnotify-bin
 
-echo "== 2/5: Python venv + PyQt5 =="
+echo "== 2/5: Python venv + PySide6 =="
 if [ ! -d .venv ]; then
     python3 -m venv .venv
 fi
 .venv/bin/pip install --upgrade pip -q
-.venv/bin/pip install PyQt5 -q
+.venv/bin/pip install PySide6 -q
 
 echo "== 3/5: plasmoid telepítése (rendszer-szinten, minden felhasználónak) =="
 # Ha korábban dev-teszthez kpackagetool6-tal user-szintre lett telepítve,

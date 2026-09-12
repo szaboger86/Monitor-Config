@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+    <id>org.szaboger.monitor-config</id>
+    <name>Monitor Config</name>
+    <summary>Kijelző- és média profilok kezelése</summary>
+    <description>
+        <p>
+            A Monitor Config egy egyszerű grafikus segédprogram kijelző- és
+            médiaprofilok kezeléséhez. A program a KDE KScreen rendszerén
+            keresztül alkalmazza és ismeri fel a kijelzőprofilokat.
+        </p>
+    </description>
+    <metadata_license>CC0-1.0</metadata_license>
+    <developer id="io.github.szaboger">
+        <name>Szabó Gergely</name>
+    </developer>
+    <launchable type="desktop-id">monitor-config.desktop</launchable>
+    <icon type="stock">preferences-desktop-display</icon>
+    <categories>
+        <category>Settings</category>
+    </categories>
+    <content_rating type="oars-1.1" />
+</component>
