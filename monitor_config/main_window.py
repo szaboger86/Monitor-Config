@@ -69,10 +69,11 @@ DISPLAY_NAMES = {
     PROFILE_ALL: "Film / Sorozat mód",
 }
 
+# Megjegyzés / Felirat a kártyákon
 PROFILE_SUBTITLES = {
     PROFILE_LAPTOP: "Csak a beépített kijelző",
-    PROFILE_LAPTOP_SOUNDBAR: "Kijelző + Harman Kardon",
-    PROFILE_ALL: "TV + Harman Kardon",
+    PROFILE_LAPTOP_SOUNDBAR: "Beépített kijelző + Harman Kardon Soundbar",
+    PROFILE_ALL: "Beépített kijelző + TV + Harman Kardon Soundbar",
 }
 
 # Melyik csempéhez melyik SVG-ikon tartozik (monitor_config/assets/icons/ alatt).
