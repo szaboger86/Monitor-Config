@@ -28,22 +28,29 @@ PlasmoidItem {
 
     // A tényleges kijelző-profilváltást a monitor-config projekt (main.py) végzi,
     // a widget csak meghívja azt --apply-jal — a kapcsolási logika ott marad egy helyen.
-    // $HOME-ot használunk (bash -c alatt bővül ki a futtató felhasználó saját home-jára),
-    // hogy ne legyen egy konkrét felhasználónévre hardcode-olva az útvonal.
-    readonly property string monitorConfigDir: "$HOME/Kijelzo"
+    // A .deb csomag a /usr/bin/monitor-config wrappert telepíti (python3
+    // /usr/share/monitor-config/main.py), ami PATH-on elérhető — a widgetnek
+    // nem kell tudnia a projekt fájlrendszeri helyéről vagy venv-ről.
 
     readonly property var profileButtons: [
-        { name: "Laptop (csak)", label: i18n("💻  Laptop (csak)") },
-        { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop + Soundbar") },
-        { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Laptop + TV + Soundbar") }
+        { name: "Laptop (csak)", label: i18n("💻  Laptop mód") },
+        { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop mód + Zene") },
+        { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Film / Sorozat mód") }
     ]
 
     function applyProfileCommand(profileName) {
-        return "bash -c \"" + monitorConfigDir + "/.venv/bin/python " + monitorConfigDir + "/main.py --apply '" + profileName + "'\"";
+        return "monitor-config --apply '" + profileName + "'";
     }
 
-    readonly property string cmdCurrentProfile: "bash -c \"" + monitorConfigDir + "/.venv/bin/python " + monitorConfigDir + "/main.py --status\""
+    readonly property string cmdCurrentProfile: "monitor-config --status"
     property string currentProfileName: i18n("Lekérdezés…")
+
+    // A widget alján mutatott verziószám a monitor-config csomagtól (a
+    // version_info.py-beli APP_VERSION-tól) jön futásidőben lekérdezve —
+    // nem a metadata.json-ban van külön karbantartva, hogy sose csússzon
+    // szét a két hely.
+    readonly property string cmdVersion: "monitor-config --version"
+    property string appVersion: i18n("Lekérdezés…")
 
     Plasmoid.icon: "video-display"
     Plasmoid.status: serviceActive ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
@@ -85,6 +92,8 @@ PlasmoidItem {
                 root.refreshStatus();
             } else if (sourceName === root.cmdCurrentProfile) {
                 root.currentProfileName = out === "" ? i18n("ismeretlen") : out;
+            } else if (sourceName === root.cmdVersion) {
+                root.appVersion = out === "" ? i18n("ismeretlen") : out;
             } else if (sourceName.indexOf("main.py --apply") !== -1) {
                 root.profileBusy = false;
                 root.refreshStatus();
@@ -280,7 +289,23 @@ PlasmoidItem {
             text: i18n("Profil alkalmazása… (a plasmashell röviden újraindul)")
             wrapMode: Text.WordWrap
         }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            horizontalAlignment: Text.AlignRight
+            opacity: 0.6
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            text: i18n("Verzió: %1", root.appVersion)
+        }
     }
 
-    Component.onCompleted: refreshStatus()
+    Component.onCompleted: {
+        refreshStatus();
+        executable.exec(cmdVersion);
+    }
 }

@@ -39,6 +39,17 @@ def print_current_status() -> int:
     return 0
 
 
+def print_version() -> int:
+    """A telepített monitor-config verziószámát írja ki stdout-ra — egyetlen
+    forrásból (version_info.APP_VERSION), hogy pl. a plasmoid widget alján
+    mutatott verziószám sose csússzon szét a ténylegesen telepített
+    verziótól."""
+    from .version_info import APP_VERSION
+
+    print(APP_VERSION)
+    return 0
+
+
 def _restart_plasmashell_detached(logf) -> None:
     """Vékony átirányítás a közös plasma_utils modulra (visszafelé kompatibilitás)."""
     restart_plasmashell_detached(logf)

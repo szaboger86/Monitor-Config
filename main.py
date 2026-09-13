@@ -10,6 +10,11 @@ def main() -> int:
 
         return print_current_status()
 
+    if "--version" in sys.argv:
+        from monitor_config.cli import print_version
+
+        return print_version()
+
     if "--restart-shell" in sys.argv:
         from monitor_config.cli import restart_shell_headless
 
