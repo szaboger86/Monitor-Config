@@ -16,6 +16,7 @@ Layout (2026-09-11 véglegesített terv):
 
 from __future__ import annotations
 
+import json
 import socket
 import sys
 import traceback
@@ -70,38 +71,61 @@ DISPLAY_NAMES = {
     PROFILE_ALL: "Film / Sorozat mód",
 }
 
-# Audio-route jelzés a státuszsorban — egyelőre fix, statikus szöveg:
-# a Film / Sorozat mód mindig TV-n keresztüli hangot használ, de csak akkor
-# jelenik meg, ha épp fut mpv-lejátszás. A puszta fájl-létezés nem elég: mpv
-# bezáráskor gyakran ott hagyja a saját socket-fájlját ("stale" socket, nincs
-# mögötte élő folyamat), ezért ténylegesen csatlakozni kell hozzá — ugyanígy
-# jár el az audio-routing.sh is a socat hívásán keresztül.
+# Audio-route jelzés a státuszsorban — csak Film / Sorozat módban jelenik
+# meg, és csak akkor, ha épp fut mpv-lejátszás. Az mpv IPC socketjén (ugyanaz
+# a /tmp/mpvsocket, amit az audio-routing.sh is használ) élőben lekérdezzük
+# az aktuális "audio-device" property-t, és aszerint írjuk ki, hogy a hang
+# jelenleg a TV-n vagy natívan a Soundbaron (USB-C) megy — ugyanazok az
+# eszköznevek, mint az audio-routing.sh "tv"/"bar" ágában.
 # Csak azokban a pillanatokban frissül (indításkor, profilváltáskor) — nem
-# figyeli élőben, ha közben indul/áll le az mpv.
-# TODO: ha a Beállítások ablakban TV/Soundbar közti váltás készül, ez dinamikussá válik.
-AUDIO_ROUTE_SUFFIXES = {
-    PROFILE_ALL: "\nmpv lejátszás a TV-n keresztül",
+# figyeli élőben, ha közben mást választanak a Hibaelhárítás ablakban.
+MPV_AUDIO_DEVICE_LABELS = {
+    "alsa/hdmi:CARD=Generic,DEV=1": "\nmpv lejátszás a TV-n keresztül",
+    "alsa/hdmi:CARD=Generic,DEV=2": "\nmpv lejátszás natívan, USB-C-n a Soundbarra",
 }
 
 MPV_SOCKET_PATH = Path("/tmp/mpvsocket")
 
 
-def _mpv_playing() -> bool:
+def _mpv_audio_device() -> str | None:
+    """Az mpv jelenlegi audio-device property-je az IPC socketen keresztül,
+    vagy None, ha nincs aktív lejátszás / a lekérdezés sikertelen."""
     if not MPV_SOCKET_PATH.is_socket():
-        return False
+        return None
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(0.2)
+            s.settimeout(0.3)
             s.connect(str(MPV_SOCKET_PATH))
-        return True
+            s.sendall(b'{ "command": ["get_property", "audio-device"], "request_id": 1 }\n')
+            buf = b""
+            for _ in range(20):
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except ValueError:
+                        continue
+                    if obj.get("request_id") == 1:
+                        return obj.get("data") if obj.get("error") == "success" else None
     except OSError:
-        return False
+        return None
+    return None
 
 
 def _audio_route_suffix(profile_name: str) -> str:
-    if not _mpv_playing():
+    if profile_name != PROFILE_ALL:
         return ""
-    return AUDIO_ROUTE_SUFFIXES.get(profile_name, "")
+    device = _mpv_audio_device()
+    if device is None:
+        return ""
+    return MPV_AUDIO_DEVICE_LABELS.get(device, "\nmpv lejátszás (ismeretlen audio-route)")
 
 
 # Megjegyzés / Felirat a kártyákon
@@ -394,7 +418,7 @@ class MainWindow(QWidget):
         self.setStyleSheet(QSS)
 
         self._refresh_auto_button_text()
-        self._init_current_status()
+        self.reload()
 
         # A profilalkalmazás minden támogatott munkamenetben KScreenen keresztül történik.
         if not has_kscreen_doctor(self.log_file):
@@ -412,10 +436,12 @@ class MainWindow(QWidget):
     # Állapot
     # ----------------------------------------------------------------- #
 
-    def _init_current_status(self):
+    def reload(self):
         """
-        Induláskori státusz a pillanatnyi, engedélyezett KScreen-kimenetekből.
-        Élőben kerül lekérdezésre, nem függ a mentett fájltól.
+        Státuszsor frissítése a pillanatnyi, engedélyezett KScreen- (és
+        audio-route-) állapotból. Élőben kerül lekérdezésre, nem függ a
+        mentett fájltól — indításkor, illetve külső hívásra is használható
+        (pl. a Hibaelhárítás ablak audio-route gombjai után).
         """
         try:
             log(self.log_file, "[DETECT] aktuális profil forrása: élő KScreen állapot")
@@ -566,7 +592,7 @@ class MainWindow(QWidget):
             notify("Asztal helyreállítása", "A plasmashell újraindítása folyamatban.", "normal", 4000, self.log_file)
         finally:
             self.b_restart_shell.setEnabled(True)
-            self._init_current_status()
+            self.reload()
 
     def open_troubleshoot(self):
         if self.troubleshoot_window is None:

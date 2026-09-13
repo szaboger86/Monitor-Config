@@ -239,6 +239,14 @@ class TroubleshootWindow(QWidget):
             )
         finally:
             self._set_buttons_enabled(True)
+            self._reload_main_window()
+
+    def _reload_main_window(self):
+        """A főablak státuszsorát is frissítjük, mert az audio-route váltás
+        után az ott megjelenő 'mpv lejátszás ...' sor elévül."""
+        parent = self.parent()
+        if hasattr(parent, "reload"):
+            parent.reload()
 
     def _set_buttons_enabled(self, enabled: bool):
         self.b_diagnostics.setEnabled(enabled)
