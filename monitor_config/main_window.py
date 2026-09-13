@@ -16,6 +16,7 @@ Layout (2026-09-11 véglegesített terv):
 
 from __future__ import annotations
 
+import socket
 import sys
 import traceback
 from pathlib import Path
@@ -70,14 +71,36 @@ DISPLAY_NAMES = {
 }
 
 # Audio-route jelzés a státuszsorban — egyelőre fix, statikus szöveg:
-# a Film / Sorozat mód mindig TV-n keresztüli hangot használ.
+# a Film / Sorozat mód mindig TV-n keresztüli hangot használ, de csak akkor
+# jelenik meg, ha épp fut mpv-lejátszás. A puszta fájl-létezés nem elég: mpv
+# bezáráskor gyakran ott hagyja a saját socket-fájlját ("stale" socket, nincs
+# mögötte élő folyamat), ezért ténylegesen csatlakozni kell hozzá — ugyanígy
+# jár el az audio-routing.sh is a socat hívásán keresztül.
+# Csak azokban a pillanatokban frissül (indításkor, profilváltáskor) — nem
+# figyeli élőben, ha közben indul/áll le az mpv.
 # TODO: ha a Beállítások ablakban TV/Soundbar közti váltás készül, ez dinamikussá válik.
 AUDIO_ROUTE_SUFFIXES = {
     PROFILE_ALL: "\nmpv lejátszás a TV-n keresztül",
 }
 
+MPV_SOCKET_PATH = Path("/tmp/mpvsocket")
+
+
+def _mpv_playing() -> bool:
+    if not MPV_SOCKET_PATH.is_socket():
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.2)
+            s.connect(str(MPV_SOCKET_PATH))
+        return True
+    except OSError:
+        return False
+
 
 def _audio_route_suffix(profile_name: str) -> str:
+    if not _mpv_playing():
+        return ""
     return AUDIO_ROUTE_SUFFIXES.get(profile_name, "")
 
 
