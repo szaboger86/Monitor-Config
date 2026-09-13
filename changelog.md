@@ -44,6 +44,67 @@ az elvet követi az `audio-routing.sh` is a `socat` hívásán keresztül.
   főablak státuszsora azonnal frissül, nem kell hozzá bezárni a
   Hibaelhárítás ablakot.
 
+### Hiba: a "org.szaboger.kijelzovalto" plasmoid mindig "ismeretlen" profilt mutatott, a gombjai nem működtek
+
+**Tünet:** A plasmoid (panelre/asztalra kirakott widget) a "Jelenlegi
+profil:" mezőben örökre "ismeretlen"-t mutatott, a profil-váltó gombok
+kattintásra semmit nem csináltak — annak ellenére, hogy a `.deb` csomag
+rendben telepítve volt, és a GUI-alkalmazás és a CLI (`monitor-config
+--status`/`--apply`) önmagában hibátlanul működött.
+
+**Ok:** A widget QML-je (`main.qml`) egy hardcode-olt, elavult fejlesztői
+útvonalat hívott: `$HOME/Kijelzo/.venv/bin/python $HOME/Kijelzo/main.py
+--status`. A projekt mappája régen tényleg `~/Kijelzo` volt, de azóta
+`Projects-helyi/Monitor-Config`-ra költözött, és a telepített (.deb-es)
+verziónak nincs is `.venv`-je — a parancs `exit code 127`-tel
+("No such file or directory") elszállt minden hívásnál.
+
+**Javítás:** A QML mostantól a telepített, PATH-on elérhető
+`/usr/bin/monitor-config` wrappert hívja (`monitor-config --status` /
+`monitor-config --apply '<profil>'`), nincs szüksége a projekt
+fájlrendszeri helyére vagy egy venv-re.
+
+**Tanulság (QML-csomag frissítésénél, futó plasmashell mellett):** a
+plasmoid puszta fájl-cseréje (akár a rendszerszintű `/usr/share/plasma/
+plasmoids/...`, akár a felhasználói `~/.local/share/plasma/plasmoids/...`
+alatt) **nem elég**, ha a plasmashell már fut és a widget már be van
+töltve — a "Widgetek eltávolítása + újra hozzáadása" trükk sem elég,
+mert a QML komponens-cache (`~/.cache/plasmashell/qmlcache`) és a már
+betöltött JS-állapot a memóriában marad. Ehhez teljes plasmashell-
+újraindítás kell (`monitor-config --restart-shell`, vagy kézzel
+`kquitapp6 plasmashell && kstart6 plasmashell`) — ez ugyanaz a jelenség,
+mint amit a 2026-08-19-i symlinkes eset is mutatott, csak most a
+"Widgetek hozzáadása" lista helyett a már futó widget tartalma ragadt be
+a régi állapotban.
+
+**Melléktalálat — hibás kísérlet, ami az egész panelt lefagyasztotta:**
+egy köztes iterációban a widgetbe egy névjegy-ablakot (`Kirigami.
+OverlaySheet`, majd `QQC2.Dialog`) próbáltunk beépíteni, `preferredWidth`
+property-vel az `OverlaySheet`-en — ami **nem létezik** ezen a Kirigami-
+verzión (`Cannot assign to non-existent property "preferredWidth"`).
+Amikor ez a hibás QML a felhasználói plasmoid-mappába került (ami
+felülbírálja a rendszerszintűt) és a már futó widget megpróbálta
+újratölteni, az egész plasmashell panel (menü, gyorsindítók, minden)
+inaktívvá, kattinthatatlanná vált — nem csak maga a widget. A javítás
+ugyanaz volt: a hibás fájl eltávolítása a felhasználói mappából +
+plasmashell-újraindítás. Tanulság: egy plasmoid QML-jében elkövetett
+súlyos hiba (nem-létező property, végtelen binding loop) a teljes
+plasmashell render-szálat magával ránthatja, nem csak az adott widget-et
+— ezért új/kockázatos QML-t mindig `plasmawindowed <id>`-vel, egy
+ideiglenes, MÁSIK ID-jű teszt-csomagban érdemes kipróbálni előbb, sosem
+közvetlenül az élesben használt widget helyén.
+
+**Kapcsolódó kisebb változtatások:**
+- A profil-gombok feliratai a GUI-ban használt nevekre lettek igazítva
+  ("Laptop mód", "Laptop mód + Zene", "Film / Sorozat mód").
+- A widget alján egy elválasztó után megjelenik a telepített
+  monitor-config verziószáma, futásidőben lekérdezve (`monitor-config
+  --version`, ami a `version_info.APP_VERSION`-t írja ki) — nincs külön
+  karbantartva a `metadata.json`-ban, hogy sose csússzon szét a
+  ténylegesen telepített verziótól.
+- Verzióemelés 1.2.5 → 1.2.8 (1.2.6/1.2.7 közben helyben lett tesztelve,
+  1.2.7 alatt a fent leírt hibás build futott egy darabig telepítve).
+
 
 ## 2026-09-12
 
