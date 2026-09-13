@@ -7,6 +7,44 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-13
+
+### Hiba: mpv "stale" socket-je hamis pozitívot adott az audio-route jelzésnél
+
+**Tünet:** A státuszsorban bevezetett "mpv lejátszás ..." sor (ami csak
+Film / Sorozat módban, aktív mpv-lejátszás alatt jelenne meg) akkor is
+kiíródott, amikor az mpv már régen be volt zárva, és semmilyen lejátszás
+nem futott.
+
+**Ok:** Az mpv a `/tmp/mpvsocket` IPC socket-fájlt bezáráskor nem törli —
+a fájl a fájlrendszeren marad, típusa továbbra is `socket`, csak nincs
+mögötte élő, `accept()`-elő folyamat ("stale" socket). Az ellenőrzés
+eredetileg csak `Path.is_socket()`-tel nézte a fájl *típusát*, ami stale
+socket esetén is igazat ad vissza, így hamis pozitívot okozott.
+
+**Javítás:** A puszta típus-ellenőrzés helyett ténylegesen megpróbálunk
+csatlakozni a socket-hez (`socket.connect()`, rövid timeout-tal) —
+csak sikeres kapcsolódás esetén tekintjük úgy, hogy fut az mpv. Ugyanezt
+az elvet követi az `audio-routing.sh` is a `socat` hívásán keresztül.
+
+### Új funkció: audio-route jelzés a státuszsorban + Hibaelhárítás gombok
+
+- A főablak státuszsora Film / Sorozat módban, aktív mpv-lejátszás alatt
+  mostantól élőben lekérdezi az mpv `audio-device` property-jét az IPC
+  socketen (`get_property`), és aszerint írja ki, hogy a hang épp a TV-n
+  vagy natívan a Soundbaron (USB-C) megy.
+- A Hibaelhárítás ablakba két új gomb került ("Hang → TV", "Hang →
+  Soundbar"), amik QProcess-szel futtatják az `audio-routing.sh`-t
+  `tv`/`bar` paraméterrel; a kimenet a meglévő log-mezőbe kerül, ugyanabban
+  a formátumban, mint a Diagnosztika/Automatikus javítás.
+- Az `audio-routing.sh` mostantól a repo része (korábban szándékosan
+  untracked maradt, amíg semmi nem hívta a GUI-ból).
+- A `MainWindow._init_current_status()`-ból publikus `reload()` lett,
+  amit a Hibaelhárítás gombjai is meghívnak a script lefutása után — így a
+  főablak státuszsora azonnal frissül, nem kell hozzá bezárni a
+  Hibaelhárítás ablakot.
+
+
 ## 2026-09-12
 
 ### Hiba: Discoverben "Ismeretlen szerző" és nincs ikon a helyben telepített .deb-nél
