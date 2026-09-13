@@ -69,6 +69,18 @@ DISPLAY_NAMES = {
     PROFILE_ALL: "Film / Sorozat mód",
 }
 
+# Audio-route jelzés a státuszsorban — egyelőre fix, statikus szöveg:
+# a Film / Sorozat mód mindig TV-n keresztüli hangot használ.
+# TODO: ha a Beállítások ablakban TV/Soundbar közti váltás készül, ez dinamikussá válik.
+AUDIO_ROUTE_SUFFIXES = {
+    PROFILE_ALL: "\nmpv lejátszás a TV-n keresztül",
+}
+
+
+def _audio_route_suffix(profile_name: str) -> str:
+    return AUDIO_ROUTE_SUFFIXES.get(profile_name, "")
+
+
 # Megjegyzés / Felirat a kártyákon
 PROFILE_SUBTITLES = {
     PROFILE_LAPTOP: "Csak a beépített kijelző",
@@ -392,7 +404,9 @@ class MainWindow(QWidget):
             profile_name, detail = detect_current_kscreen_setup(live_text, self.log_file)
             display_name = DISPLAY_NAMES.get(profile_name, profile_name)
 
-            self.sb_msg.setText(f"Aktuális állapot: {display_name} · {detail}")
+            self.sb_msg.setText(
+                f"Aktuális állapot: {display_name} · {detail}{_audio_route_suffix(profile_name)}"
+            )
             self._highlight_active_tile(profile_name)
             log(self.log_file, f"[STARTUP] current_profile={profile_name}")
             log(self.log_file, f"[STARTUP] current_detail={detail}")
@@ -444,7 +458,9 @@ class MainWindow(QWidget):
                 log(self.log_file, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
                 restart_plasmashell_detached(self.log_file)
 
-                self.sb_msg.setText(f"Aktuális állapot: {display_name}")
+                self.sb_msg.setText(
+                    f"Aktuális állapot: {display_name}{_audio_route_suffix(name)}"
+                )
                 self._highlight_active_tile(name)
                 notify("Kijelző beállítva", "Profil alkalmazva (KScreen).", "normal", 4000, self.log_file)
             else:
