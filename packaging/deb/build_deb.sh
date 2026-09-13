@@ -34,6 +34,11 @@ cp main.py "$BUILD_DIR/usr/share/monitor-config/main.py"
 cp -a monitor_config "$BUILD_DIR/usr/share/monitor-config/"
 find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -name "__pycache__" -type d -exec rm -rf {} +
 
+# audio-routing.sh: a troubleshoot_window.py a telepített monitor_config/
+# csomag melletti (Path(__file__).parent.parent) helyen keresi, tehát ide
+# kell kerülnie, nem csak a repo gyökerében léteznie.
+cp audio-routing.sh "$BUILD_DIR/usr/share/monitor-config/audio-routing.sh"
+
 # Debian doksik: copyright + changelog (lintian ezeket minden csomagnál elvárja).
 # A changelog.gz-nek szigorú "dpkg-parsechangelog" formátumúnak kell lennie,
 # ezért ez NEM a szabad szöveges changelog.md-ből készül (az a részletes,
@@ -59,6 +64,7 @@ chmod 755 "$BUILD_DIR/DEBIAN/postinst"
 chmod 755 "$BUILD_DIR/DEBIAN/prerm"
 chmod 755 "$BUILD_DIR/usr/bin/monitor-config"
 chmod 644 "$BUILD_DIR/usr/share/monitor-config/main.py"
+chmod 755 "$BUILD_DIR/usr/share/monitor-config/audio-routing.sh"
 find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -type f -exec chmod 644 {} \;
 find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -type d -exec chmod 755 {} \;
 chmod 644 "$BUILD_DIR/usr/share/doc/monitor-config/copyright"

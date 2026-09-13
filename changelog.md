@@ -9,6 +9,37 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 ## 2026-09-13
 
+### Hiba: telepített (.deb) csomagban a "Hang → TV" / "Hang → Soundbar" gombok nem működtek
+
+**Tünet:** A Hibaelhárítás ablak audio-route gombjai forrásból (`main.py`)
+futtatva rendben működtek, de a `.deb` csomagból telepített változatban
+semmit nem csináltak — a `troubleshoot_window.py` `_run_process_and_show`
+hívása azonnal hibával tért vissza, mert a `QProcess` nem találta a
+futtatandó fájlt.
+
+**Ok:** A `troubleshoot_window.py` az `audio-routing.sh`-t a saját
+telepített helyéhez képest relatív útvonalon keresi
+(`Path(__file__).resolve().parent.parent / "audio-routing.sh"`) — ez
+forrásból futtatva a repo gyökerére mutat (ahol tényleg ott van a script),
+telepítve viszont `/usr/share/monitor-config/audio-routing.sh`-ra. A
+`packaging/deb/build_deb.sh` "Programfájlok csomagolása" lépése azonban
+csak a `main.py`-t és a `monitor_config/` mappát másolta be a `.deb`-be —
+az `audio-routing.sh` sosem került bele, holott maga a script az
+`54bf7ef` commit óta követve van git-ben. Ez pontosan azóta áll fenn,
+amióta az audio-route funkció és a plasmoid-javítás elkészült és élesben
+(`.deb`-ből) lett tesztelve, nem csak forrásból.
+
+**Javítás:** `build_deb.sh`-ban felvéve az `audio-routing.sh` másolása
+`usr/share/monitor-config/audio-routing.sh`-ba, végrehajtható (0755)
+joggal — ugyanoda, ahol a `troubleshoot_window.py` keresi. Verzióemelés
+1.2.8 → 1.2.9.
+
+**Tanulság:** Amikor egy telepített modul relatív útvonallal (`__file__`
+alapján) hivatkozik egy másik, nem Python-fájlra, a csomagoló scriptet is
+frissíteni kell ugyanabban a commitban — forrásból futtatva ez a fajta
+hiányzó másolás észrevétlen marad, mert a relatív útvonal ott véletlenül
+mindig helyes.
+
 ### Hiba: mpv "stale" socket-je hamis pozitívot adott az audio-route jelzésnél
 
 **Tünet:** A státuszsorban bevezetett "mpv lejátszás ..." sor (ami csak
