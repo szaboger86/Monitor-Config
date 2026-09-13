@@ -10,8 +10,9 @@ ide íródik ki, nem egy külön Konsole ablakba.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QProcess
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -21,8 +22,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .command_utils import run_cmd
+from .command_utils import run_cmd, strip_ansi
 from .log_utils import log
+
+AUDIO_ROUTING_SCRIPT = Path(__file__).resolve().parent.parent / "audio-routing.sh"
+
+AUDIO_ROUTE_LABELS = {
+    "tv": "Hang → TV",
+    "bar": "Hang → Soundbar",
+}
 
 
 def _escape_html(text: str) -> str:
@@ -71,6 +79,31 @@ class TroubleshootWindow(QWidget):
         actions_row.addStretch(1)
         actions_row.addWidget(self.b_clear)
         root.addLayout(actions_row)
+
+        # -- Audio-route gombok sora ----------------------------------------- #
+        audio_row = QHBoxLayout()
+        audio_row.setSpacing(10)
+
+        self.b_audio_tv = QPushButton(AUDIO_ROUTE_LABELS["tv"])
+        self.b_audio_tv.setObjectName("secondaryButton")
+        self.b_audio_tv.setToolTip(
+            "Az mpv hangkimenetét TV-re irányítja (SPDIF passthrough). "
+            "Csak aktív mpv-lejátszás alatt van hatása."
+        )
+        self.b_audio_tv.clicked.connect(lambda: self.run_audio_route("tv"))
+
+        self.b_audio_bar = QPushButton(AUDIO_ROUTE_LABELS["bar"])
+        self.b_audio_bar.setObjectName("secondaryButton")
+        self.b_audio_bar.setToolTip(
+            "Az mpv hangkimenetét Soundbarra irányítja (direct). "
+            "Csak aktív mpv-lejátszás alatt van hatása."
+        )
+        self.b_audio_bar.clicked.connect(lambda: self.run_audio_route("bar"))
+
+        audio_row.addWidget(self.b_audio_tv)
+        audio_row.addWidget(self.b_audio_bar)
+        audio_row.addStretch(1)
+        root.addLayout(audio_row)
 
         # -- Beágyazott kimeneti terület ------------------------------------ #
         self.output = QTextEdit()
@@ -124,6 +157,45 @@ class TroubleshootWindow(QWidget):
         )
         return rc, out, err
 
+    def _run_process_and_show(self, label: str, program: str, args: list[str]):
+        """A _run_and_show pár QProcess-alapú változata (külön bináris/script
+        futtatásához, shell-parsing nélkül)."""
+        cmd_display = " ".join([program, *args])
+        self._append_html(
+            f'<div style="margin-top:6px;">'
+            f'<span style="color:#2563eb; font-weight:600;">$ {_escape_html(cmd_display)}</span>'
+            f'</div>'
+        )
+        log(self.log_file, f"[TROUBLESHOOT] {label}: $ {cmd_display}")
+
+        proc = QProcess(self)
+        proc.start(program, args)
+        if not proc.waitForFinished(5000):
+            proc.kill()
+            proc.waitForFinished(1000)
+            out, err, rc = "", "HIBA: időtúllépés (5 mp), a folyamat megszakítva.", -1
+        else:
+            out = strip_ansi(bytes(proc.readAllStandardOutput()).decode("utf-8", "replace"))
+            err = strip_ansi(bytes(proc.readAllStandardError()).decode("utf-8", "replace"))
+            rc = proc.exitCode()
+
+        if out.strip():
+            log(self.log_file, "STDOUT_RAW:", out.rstrip())
+            self._append_html(
+                f'<pre style="margin:2px 0; white-space:pre-wrap;">{_escape_html(out.rstrip())}</pre>'
+            )
+        if err.strip():
+            log(self.log_file, "STDERR_RAW:", err.rstrip())
+            self._append_html(
+                f'<pre style="margin:2px 0; white-space:pre-wrap; color:#c0392b;">{_escape_html(err.rstrip())}</pre>'
+            )
+        log(self.log_file, f"RC={rc}")
+        exit_color = "#1f9d55" if rc == 0 else "#c0392b"
+        self._append_html(
+            f'<span style="color:{exit_color};">(kilépőkód: {rc})</span>'
+        )
+        return rc, out, err
+
     # ----------------------------------------------------------------- #
     # Akciók
     # ----------------------------------------------------------------- #
@@ -157,9 +229,22 @@ class TroubleshootWindow(QWidget):
         finally:
             self._set_buttons_enabled(True)
 
+    def run_audio_route(self, direction: str):
+        label = AUDIO_ROUTE_LABELS.get(direction, direction)
+        self._set_buttons_enabled(False)
+        try:
+            self._append_section(f"=== {label} ===")
+            self._run_process_and_show(
+                f"audio-route-{direction}", str(AUDIO_ROUTING_SCRIPT), [direction]
+            )
+        finally:
+            self._set_buttons_enabled(True)
+
     def _set_buttons_enabled(self, enabled: bool):
         self.b_diagnostics.setEnabled(enabled)
         self.b_autofix.setEnabled(enabled)
+        self.b_audio_tv.setEnabled(enabled)
+        self.b_audio_bar.setEnabled(enabled)
 
 
 QSS = """
