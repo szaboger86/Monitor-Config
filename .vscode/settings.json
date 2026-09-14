@@ -1,0 +1,10 @@
+{
+  // A repónak már VAN git remote-ja (Codeberg), ezért a Publish/Sync
+  // gombok és a szinkron-ikon most már szándékosan látszanak.
+  //
+  // Egy repó, három ág: main (stabil) / preview (előzetes) / dev.
+  // Bal alul válts ágat; a build-select.sh git archive-val bármelyik
+  // ágból épít, a nyitott munkamásolat érintése nélkül.
+  "git.enableStatusBarSync": true,
+  "git.autofetch": true
+}
