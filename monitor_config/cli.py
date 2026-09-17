@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 from .app import build_kscreen_command, has_kscreen_doctor, run_sequence
+from .audio_switch import switch_audio_for_profile
 from .autodetect import detect_current_kscreen_setup
 from .command_utils import run_cmd
 from .config import LOG_FILE_PATH
@@ -174,21 +175,28 @@ def apply_profile_headless(name: str) -> int:
             return 1
 
         try:
-            command = build_kscreen_command(name, logf)
+            reset_command, command = build_kscreen_command(name, logf)
         except Exception as e:
             log(logf, "[CLI] build_kscreen_command EXC:", repr(e))
             notify("Kijelző hiba", str(e), "critical", 8000, logf)
             print(str(e), file=sys.stderr)
             return 1
 
-        log(logf, f"[CLI] generated={command}")
+        log(logf, f"[CLI] reset={reset_command}, generated={command}")
 
-        ok, msg = run_sequence([command], logf)
+        cmds = []
+        if reset_command:
+            cmds.extend([reset_command, "sleep 1.5"])
+        cmds.append(command)
+
+        ok, msg = run_sequence(cmds, logf)
 
         if not ok:
             notify("Kijelző hiba", msg or "Ismeretlen hiba", "critical", 8000, logf)
             print(msg, file=sys.stderr)
             return 1
+
+        switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}).get("enabled_roles", ()), logf)
 
         log(logf, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
         _restart_plasmashell_detached(logf)

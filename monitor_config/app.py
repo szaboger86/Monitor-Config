@@ -52,6 +52,7 @@ from .profiles import (
     PROFILE_LAPTOP,
     PROFILE_LAPTOP_SOUNDBAR,
 )
+from .audio_switch import switch_audio_for_profile
 from .kscreen_input import (
     KScreenOutput,
     clear_kscreen_input_file,
@@ -146,7 +147,7 @@ def _classify_saved_outputs():
     return laptop, tv, soundbar, connected
 
 
-def build_kscreen_command(profile_name: str, logf=None) -> str:
+def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str]:
     if profile_name not in KSCREEN_PROFILES:
         raise RuntimeError(f"Ismeretlen profil: {profile_name}")
 
@@ -215,6 +216,20 @@ def build_kscreen_command(profile_name: str, logf=None) -> str:
         }
 
     enabled_names = {output.name for output in enabled}
+
+    # A külső (nem laptop) kimenetek NVIDIA PRIME mögött időnként "enabled"
+    # állapotban ragadnak a KScreen/RandR nézetében, miközben a fizikai
+    # link (kép/hang) valójában lefagyott (pl. GPU energiagazdálkodás vagy
+    # felfüggesztés/ébresztés után). Egy egyszerű "enable" ilyenkor nem
+    # kényszerít ki valódi újra-linkelést, mert a cél-állapot a RandR
+    # szemében nem változik. Ezért ezeket a kimeneteket minden alkalmazás
+    # előtt explicit le- majd felkapcsoljuk (lásd apply_profile).
+    reset_parts = ["kscreen-doctor"]
+    for output in enabled:
+        if output.name != laptop.name:
+            reset_parts.append(f"output.{output.output_id}.disable")
+    reset_command = " ".join(reset_parts) if len(reset_parts) > 1 else None
+
     parts = ["kscreen-doctor"]
 
     for output in enabled:
@@ -236,7 +251,7 @@ def build_kscreen_command(profile_name: str, logf=None) -> str:
             continue
         parts.append(f"output.{output.output_id}.disable")
 
-    return " ".join(parts)
+    return reset_command, " ".join(parts)
 
 def wl_connected_outputs(f=None):
     """
@@ -882,11 +897,22 @@ class MonitorSetupApp(QWidget):
                 return
 
             log(self.log_file, f"[APPLY] profile={name}, DRY_RUN={DRY_RUN}, backend=kscreen-doctor")
-            command = build_kscreen_command(name, self.log_file)
-            log(self.log_file, f"[APPLY] generated={command}")
-            ok, msg = run_sequence([command], self.log_file)
+            reset_command, command = build_kscreen_command(name, self.log_file)
+            log(self.log_file, f"[APPLY] reset={reset_command}, generated={command}")
+
+            cmds = []
+            if reset_command:
+                # Külső kimenetek NVIDIA PRIME mögötti "beragadt" linkjének
+                # kényszerített újra-linkelése: le, rövid várakozás, majd fel.
+                cmds.extend([reset_command, "sleep 1.5"])
+            cmds.append(command)
+
+            ok, msg = run_sequence(cmds, self.log_file)
 
             if ok:
+                roles = KSCREEN_PROFILES.get(name, {}).get("enabled_roles", ())
+                switch_audio_for_profile(roles, self.log_file)
+
                 log(self.log_file, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
                 run_cmd(
                     "kquitapp5 plasmashell || kquitapp6 plasmashell",
