@@ -10,6 +10,11 @@ def main() -> int:
 
         return print_current_status()
 
+    if "--version" in sys.argv:
+        from monitor_config.cli import print_version
+
+        return print_version()
+
     if "--restart-shell" in sys.argv:
         from monitor_config.cli import restart_shell_headless
 
@@ -27,7 +32,7 @@ def main() -> int:
 
         return apply_profile_headless(profile_name)
 
-    from monitor_config.app import main as gui_main
+    from monitor_config.main_window import main as gui_main
 
     gui_main()
     return 0
