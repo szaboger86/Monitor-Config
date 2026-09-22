@@ -31,6 +31,7 @@ mkdir -p "$BUILD_DIR/usr/share/monitor-config"
 
 cp main.py "$BUILD_DIR/usr/share/monitor-config/main.py"
 cp -a monitor_config "$BUILD_DIR/usr/share/monitor-config/"
+find "$BUILD_DIR/usr/share/monitor-config/monitor_config" -name "__pycache__" -type d -exec rm -rf {} +
 
 find "$BUILD_DIR" -type d -exec chmod 755 {} \;
 
