@@ -51,3 +51,25 @@ DEFAULT_X11_PROFILE = DEFAULT_PROFILE
 get_x11_profile_names = get_profile_names
 get_x11_profile = get_profile
 get_default_x11_profile_name = get_default_profile_name
+
+
+
+
+
+
+
+# Rövid, parancssorban kényelmes nevek (szóköz és idézőjel nélkül).
+# A belső profilnevek (fent) változatlanok maradnak, mert a GUI, a
+# felismerés és a plasmoid is azokra épít.
+PROFILE_ALIASES = {
+    "laptop": PROFILE_LAPTOP,
+    "zene": PROFILE_LAPTOP_SOUNDBAR,
+    "film": PROFILE_ALL,
+}
+
+
+def resolve_profile_name(name: str) -> str | None:
+    """Rövid névből (pl. 'zene') vagy teljes névből a belső profilnevet adja."""
+    if name in KSCREEN_PROFILES:
+        return name
+    return PROFILE_ALIASES.get(name.strip().lower())

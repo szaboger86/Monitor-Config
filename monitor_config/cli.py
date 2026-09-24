@@ -7,13 +7,14 @@ csak QWidget/QApplication nélkül — így külső eszközök (pl. a Kijelző-v
 plasmoid) is meg tudják hívni ablak megnyitása nélkül.
 """
 
+import os
 import sys
 
 from .app import build_kscreen_command, has_kscreen_doctor, run_sequence
 from .audio_switch import switch_audio_for_profile
 from .autodetect import detect_current_kscreen_setup
 from .command_utils import run_cmd
-from .config import DRY_RUN
+from .config import DRY_RUN, LOG_FILE_PATH
 from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
@@ -123,3 +124,52 @@ def apply_profile_headless(name: str) -> int:
     finally:
         log(logf, "[CLI] apply_profile_headless done")
         logf.close()
+
+
+
+def print_log_tail(lines: int = 40) -> int:
+    """A napló helyét és utolsó sorait írja ki a terminálba."""
+    print(f"Napló helye: {LOG_FILE_PATH}")
+
+    if not os.path.exists(LOG_FILE_PATH):
+        print("A napló még üres (a program még nem írt bele).")
+        return 0
+
+    with open(LOG_FILE_PATH, encoding="utf-8", errors="replace") as f:
+        tail = f.readlines()[-lines:]
+
+    print(f"--- utolsó {len(tail)} sor ---")
+    print("".join(tail).rstrip())
+    return 0
+
+
+# Ugyanazok a parancsok, mint a Hibaelhárítás ablak "Diagnosztika" gombjánál.
+DIAGNOSTIC_COMMANDS = [
+    ("Munkamenet típusa", "echo $XDG_SESSION_TYPE"),
+    ("Kijelzők (KScreen)", "kscreen-doctor -o"),
+    ("Hang (PipeWire)", "wpctl status"),
+    ("Hangkimenetek", "pactl list short sinks"),
+]
+
+
+def run_diagnostics_cli() -> int:
+    """Lefuttatja a diagnosztikai parancsokat és kiírja az eredményüket."""
+    from .version_info import APP_VERSION
+
+    print(f"=== monitor-config {APP_VERSION} – diagnosztika ===")
+    failed = 0
+
+    for title, cmd in DIAGNOSTIC_COMMANDS:
+        print(f"\n### {title}\n$ {cmd}")
+        rc, out, err = run_cmd(cmd)
+
+        if out.strip():
+            print(out.rstrip())
+        if err.strip():
+            print(err.rstrip(), file=sys.stderr)
+        if rc != 0:
+            print(f"(HIBA, kilépőkód: {rc})")
+            failed += 1
+
+    print(f"\n=== Kész – {len(DIAGNOSTIC_COMMANDS) - failed}/{len(DIAGNOSTIC_COMMANDS)} parancs sikeres ===")
+    return 0 if failed == 0 else 1
