@@ -7,6 +7,63 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-24
+
+### Hiba: profilváltás után a hang megkerülte az EasyEffects-et
+
+**Tünet:** Profilváltás után a Spotify közvetlenül a Soundbar hardveres
+sinkjén szólt, az `easyeffects_sink` üresjáratba ment (EQ/effektek nélkül).
+
+**Ok:** Az `audio_switch.py` `_move_existing_streams()` függvénye az
+alapértelmezett sink átállítása után MINDEN sink-inputot áthelyezett a
+hardveres sinkre, az EasyEffects sinkjén futókat is. Az EasyEffects
+(„use-default-output-device”) magától is követi az új alapértelmezett
+kimenetet, ezért ezeket nem kell, sőt nem szabad mozgatni.
+
+**Javítás:** az `easyeffects_sink`-en futó streameket a függvény kihagyja,
+csak a közvetlenül hardveres sinken szóló streameket helyezi át.
+Azonnali helyreállítás: `pactl move-sink-input <id> easyeffects_sink`.
+
+### Plasma widget (Kijelző váltó) rendbetétele
+
+**Tünet / állapot:** A widget még a régi fejlesztői útvonalat
+(`~/Projects/Kijelzo/.venv/bin/python main.py`) hívta, így telepített
+csomag mellett a profilgombok és a „Jelenlegi profil” sor nem működtek. A
+HDMI-állapotot `xrandr`-ral kérdezte le (Wayland alatt értelmetlen), a
+Soundbar-sor pedig bármely `RUNNING` sinkre (pl. az Easy Effects sinkre)
+„Aktív”-at írt. A `--status` 5 másodpercenként indított egy Python-folyamatot.
+
+**Javítás (`contents/ui/main.qml`):**
+
+- minden hívás a telepített `/usr/bin/monitor-config`-on megy (`--apply`,
+  `--status`, `--version`, `--restart-shell`); az `onNewData`
+  forrásnév-egyeztetése az új parancsokra igazodik (`--apply ` előtag);
+- HDMI-állapot a `kscreen-doctor -o` kimenetéből (ANSI-színkódok
+  levágásával): Aktív / Csatlakoztatva, kikapcsolva / Lecsatlakoztatva /
+  Nincs HDMI kimenet;
+- Soundbar-állapot csak a soundbar sinkjére, az `audio_switch.py`
+  `SOUNDBAR_KEYWORDS`-ével (`harman`, `soundbar`, `hdmi`) azonosítva,
+  `LC_ALL=C pactl list sinks` alapján (a mezőnevek ne legyenek lokalizálva);
+- profilgombok feliratai a GUI megjelenített neveivel egyeznek (Laptop mód /
+  Laptop mód + Zene / Film / sorozat mód), az `--apply` továbbra is a belső
+  profilnevet kapja;
+- címsor: „Kijelző-profilok”; új gombok: „Asztal helyreállítása” és
+  „Főablak megnyitása” (`setsid -f`, háttérben);
+- verziószám a widget alján (`monitor-config --version`, egyszer induláskor);
+- frissítés: `--status` félpercenként + popup megnyitásakor + profilváltás
+  után; a könnyű állapotsorok csak nyitott popup mellett, 5 mp-enként.
+
+Az `edp-blank.service` kapcsoló megmaradt (a felhasználói szolgáltatás
+létezik és fut).
+
+**Egyéb:** a `metadata.json` leírása profilváltóra frissült, a `Version`
+mezőt a `build_deb.sh` tölti ki a `version_info.APP_VERSION`-ból (mint a
+`control` fájlnál). A GUI `DISPLAY_NAMES`-ében „Film / Sorozat mód” →
+„Film / sorozat mód”, hogy egyezzen a `cli.py`-jal (a `--status` kimenetével).
+
+
+
+
 ## 2026-08-03
 
 ### Hiba: profilváltás után a teljes KDE felület angolra váltott

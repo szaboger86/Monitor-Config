@@ -24,6 +24,10 @@ SOUNDBAR_KEYWORDS = ("harman", "soundbar", "hdmi")
 # A beépített laptop-hangszóróhoz tipikusan ezek a kulcsszavak illenek.
 LAPTOP_KEYWORDS = ("analog", "analóg", "speaker", "hangszóró")
 
+# Az EasyEffects virtuális sinkje — a rajta futó streamek az EasyEffects-en
+# keresztül mennek, azokat nem szabad közvetlenül a hardveres sinkre tenni.
+EASYEFFECTS_SINK = "easyeffects_sink"
+
 
 def _list_sinks(logf=None):
     """[(sink_name, description), ...] a `pactl list sinks` kimenetéből."""
@@ -58,17 +62,37 @@ def _find_sink(keywords, exclude_keywords, logf=None):
     return None
 
 
+def _sink_index(sink_name, logf=None):
+    """A `pactl list short sinks` szerinti index (str), vagy None."""
+    rc, out, _err = run_cmd("pactl list short sinks", logf)
+    if rc != 0:
+        return None
+    for line in out.splitlines():
+        fields = line.strip().split("\t")
+        if len(fields) >= 2 and fields[1] == sink_name:
+            return fields[0]
+    return None
+
+
 def _move_existing_streams(sink_name, logf=None):
+    # Az EasyEffects sinkjén futó streameket nem mozgatjuk: azokat az
+    # EasyEffects maga vezeti a (most átállított) alapértelmezett kimenetre
+    # ("use-default-output-device"). Ha ide is áthelyeznénk őket, a hang
+    # megkerülné az EasyEffects-et.
+    skip_sink = _sink_index(EASYEFFECTS_SINK, logf)
+
     rc, out, _err = run_cmd("pactl list short sink-inputs", logf)
     if rc != 0:
         return
     for line in out.splitlines():
-        line = line.strip()
-        if not line:
+        fields = line.strip().split("\t")
+        stream_id = fields[0].strip()
+        if not stream_id.isdigit():
             continue
-        stream_id = line.split("\t", 1)[0].strip()
-        if stream_id.isdigit():
-            run_cmd(f"pactl move-sink-input {stream_id} {sink_name}", logf)
+        if skip_sink is not None and len(fields) >= 2 and fields[1].strip() == skip_sink:
+            log(logf, f"[AUDIO] Stream {stream_id} az EasyEffects-en fut, nem mozgatjuk.")
+            continue
+        run_cmd(f"pactl move-sink-input {stream_id} {sink_name}", logf)
 
 
 def set_default_sink(sink_name, logf=None) -> bool:

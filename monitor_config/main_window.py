@@ -67,7 +67,7 @@ from .version_info import APP_NAME, APP_VERSION, get_window_title
 DISPLAY_NAMES = {
     PROFILE_LAPTOP: "Laptop mód",
     PROFILE_LAPTOP_SOUNDBAR: "Laptop mód + Zene",
-    PROFILE_ALL: "Film / Sorozat mód",
+    PROFILE_ALL: "Film / sorozat mód",
 }
 
 # Megjegyzés / Felirat a kártyákon

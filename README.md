@@ -2,9 +2,9 @@
 
 Részletesebb hibaleírás - Napló: [changelog.md](changelog.md)
 
-A **Monitor-config** egy saját használatra készült, PyQt5-alapú kijelzőprofil-váltó KDE Plasma környezethez.
+A **Monitor-config** egy saját használatra készült, PySide6 (Qt 6) alapú kijelzőprofil-váltó KDE Plasma környezethez.
 
-A program célja, hogy a laptop kijelzője, a TV és a Soundbar között gyorsan, biztonságosan és ismételhetően lehessen váltani anélkül, hogy minden alkalommal kézzel kellene `xrandr` vagy `kscreen-doctor` parancsokat futtatni.
+A program célja, hogy a laptop kijelzője, a TV és a Soundbar között gyorsan, biztonságosan és ismételhetően lehessen váltani anélkül, hogy minden alkalommal kézzel kellene `kscreen-doctor` parancsokat futtatni.
 
 ## A Változásokat és leírásukat a [changelog](changelog.md) tartalmazza
 
@@ -16,25 +16,24 @@ A program célja, hogy a laptop kijelzője, a TV és a Soundbar között gyorsan
 
 A program jelenleg használható, telepíthető alkalmazásként működik.
 
-Támogatott munkamenetek:
-
-- **X11** – `xrandr` használatával
-- **Wayland** – `kscreen-doctor` használatával
+A kijelzők felismerése és átállítása a KDE KScreen rendszerén keresztül,
+a `kscreen-doctor` paranccsal történik (Plasma 6, Wayland munkamenet). A
+korábbi `xrandr`/X11-alapú ág megszűnt.
 
 A működés Lenovo ThinkPad és Lenovo LOQ gépen is tesztelve lett.  
 A konkrét profilok és kimenetnevek gépenként eltérhetnek, ezért a program a kijelzők felismerését és a profilok alkalmazását külön kezeli.
 
 ## Fő funkciók
 
-- kijelzőprofilok alkalmazása grafikus felületről;
-- X11 és Wayland munkamenet felismerése;
-- `xrandr`-alapú profilkezelés X11 alatt;
-- `kscreen-doctor`-alapú profilkezelés Wayland alatt;
+- kijelzőprofilok alkalmazása grafikus felületről, parancssorból vagy a Plasma widgetből;
+- `kscreen-doctor`-alapú profilkezelés és aktuálisállapot-felismerés;
 - laptop-, TV- és Soundbar-kimenetek kezelése;
+- a profilhoz illő hangkimenet (Soundbar / beépített hangszóró) automatikus beállítása;
+- asztal-helyreállítás (plasmashell újraindítása) és hibaelhárító ablak;
 - biztonságos hibakezelés hiányzó vagy ismeretlen kijelzőkiosztás esetén;
 - naplózás hibakereséshez;
 - biztonságos tesztmód a kijelzők tényleges átállítása nélkül;
-- Debian-csomagból telepíthető alkalmazás;
+- Debian-csomagból telepíthető alkalmazás, Plasma panel-widgettel (Kijelző váltó);
 - APT-szoftverforrásból frissíthető telepítés.
 
 ## Biztonságos működés
@@ -49,35 +48,9 @@ Ez különösen fontos a Soundbar esetén, amely HDMI- vagy DisplayPort-eszközk
 
 Ha a felismeréshez szükséges adatok hiányoznak vagy nem értelmezhetők, a program nem alkalmaz bizonytalan profilt.
 
-## X11 működés
+## Működés (KScreen / `kscreen-doctor`)
 
-X11 alatt a program az `xrandr` parancsot használja.
-
-A kijelzők felismerése történhet:
-
-- élő `xrandr`-lekérdezésből;
-- mentett `xrandr`-kimenetből.
-
-A mentett felismerési fájl alapértelmezett helye:
-
-```text
-~/.config/monitor-config/xrandr-input.txt
-```
-
-Ez lehetővé teszi, hogy egy korábban elmentett kijelzőállapot alapján lehessen tesztelni a felismerést és a profilokat anélkül, hogy minden kijelzőt fizikailag újra csatlakoztatni kellene.
-
-Példa mentésre:
-
-```bash
-mkdir -p ~/.config/monitor-config
-xrandr --query > ~/.config/monitor-config/xrandr-input.txt
-```
-
-A fájl tartalma kézzel is bemásolható.
-
-## Wayland működés
-
-Wayland alatt a program a `kscreen-doctor` parancsot használja.
+A program a `kscreen-doctor` parancsot használja a kijelzők lekérdezésére és átállítására.
 
 Az aktuális kijelzők és módok ellenőrzése:
 
@@ -85,17 +58,27 @@ Az aktuális kijelzők és módok ellenőrzése:
 kscreen-doctor -o
 ```
 
-A program a Wayland-profilok alkalmazásakor az itt látható kimenetazonosítókat, módokat, pozíciókat és engedélyezési állapotokat használja.
+A profilok alkalmazásakor a program az itt látható kimenetazonosítókat, módokat, pozíciókat és engedélyezési állapotokat használja. A szerepek (laptop / TV / Soundbar) a jelenleg élő állapotból adódnak: a beépített panel a laptop, a külső kimenetek közül a nagyobb felbontású a TV, a kisebb a Soundbar.
+
+A kijelzők egy korábban elmentett állapota („Kijelzők újrafelvétele” a GUI-ban) itt tárolódik:
+
+```text
+~/.config/monitor-config/kscreen-input.txt
+```
+
+Profilváltás után a program újraindítja a plasmashell-t, hogy az asztal-konténer ne ragadjon be a régi kiosztásban.
 
 ## Profilok
 
 A profilok gép- és kijelzőkiosztás-függők.
 
-Tipikus profilok:
+A három profil (belső név → megjelenített név):
 
-- csak laptop;
-- laptop + Soundbar;
-- laptop + TV + Soundbar.
+| Belső név (`--apply`) | Megjelenített név |
+|---|---|
+| `Laptop (csak)` | Laptop mód |
+| `Laptop + Soundbar` | Laptop mód + Zene |
+| `Laptop + TV + Soundbar` | Film / sorozat mód |
 
 A konkrét kimenetnevek például az alábbiak lehetnek:
 
@@ -127,8 +110,9 @@ Ezért a programban a Soundbar:
 - audioútvonal része is lehet;
 - géptől és kábelezéstől függően eltérő néven jelenhet meg.
 
-Az audioátirányítás hardver- és PipeWire-konfigurációfüggő.  
-A kijelzőprofilok működése és az audioeszköz kiválasztása külön hibaforrásként kezelendő.
+Profilváltás után a program (`audio_switch.py`) a `pactl` segítségével beállítja az alapértelmezett hangkimenetet: Soundbart tartalmazó profilnál a Soundbar sinkjét (a `harman`, `soundbar`, `hdmi` kulcsszavak valamelyikére illeszkedő sink), egyébként a beépített hangszórót, és a futó lejátszásokat is átmozgatja.
+
+Az audioátirányítás hardver- és PipeWire-konfigurációfüggő; a hangváltás hibája a kijelzőváltás sikerét nem befolyásolja.
 
 ## Biztonságos tesztmód
 
@@ -144,14 +128,66 @@ vagy a fejlesztői konfigurációban a `DRY_RUN` beállítással.
 
 A tesztmód különösen hasznos új profilok, másik gép vagy új kijelzőkiosztás ellenőrzéséhez.
 
+## Parancssori kapcsolók
+
+```bash
+monitor-config                                  # grafikus felület
+monitor-config --apply "Laptop + TV + Soundbar"  # profil alkalmazása ablak nélkül (belső profilnévvel)
+monitor-config --status                         # a jelenlegi profil megjelenített neve (pl. „Laptop mód + Zene”)
+monitor-config --version                        # a telepített verziószám
+monitor-config --restart-shell                  # asztal-helyreállítás: csak a plasmashell újraindítása
+monitor-config --dry                            # tesztmód, a parancsok csak naplózódnak
+```
+
+Az `--apply` a belső profilnevet várja (lásd a Profilok táblázatát). Ismeretlen név esetén kilistázza az elérhetőket és 1-es kóddal lép ki.
+
+## Plasma widget (Kijelző váltó)
+
+A csomag egy Plasma 6 panel-widgetet (plasmoid) is telepít `Kijelző váltó` néven (`org.szaboger.kijelzovalto`).
+
+Mit tud:
+
+- a jelenlegi profil kijelzése (`monitor-config --status`);
+- profilváltó gombok (Laptop mód / Laptop mód + Zene / Film / sorozat mód) — a gomb a `monitor-config --apply "<belső név>"` parancsot hívja, a váltási logika tehát egy helyen, a programban marad;
+- „Asztal helyreállítása” (`monitor-config --restart-shell`) és „Főablak megnyitása” gomb;
+- állapotsorok: HDMI kimenet (`kscreen-doctor -o`), Soundbar sink állapota (`pactl`, ugyanazokkal a kulcsszavakkal, mint az `audio_switch.py`), eDP panel háttérvilágítása;
+- kapcsoló a laptop kijelző idle-elsötétítéséhez (`edp-blank.service` felhasználói systemd-szolgáltatás — ez nem része a csomagnak, külön kell telepíteni);
+- a widget alján a telepített verziószám (`monitor-config --version`).
+
+A `--status` egy Python-indítás, ezért félpercenként, a popup megnyitásakor és profilváltás után fut; a könnyebb állapotsorok nyitott popup mellett 5 másodpercenként frissülnek.
+
+Forrás:
+
+```text
+packaging/deb/root/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/
+├── metadata.json          # a Version-t a build_deb.sh tölti ki (version_info.APP_VERSION)
+└── contents/ui/main.qml
+```
+
+Telepítés: a `.deb` a widgetet a `/usr/share/plasma/plasmoids/` alá teszi, a `postinst` pedig lefuttatja a `kbuildsycoca6 --noincremental` parancsot, így a futó Plasma munkamenet is megtalálja (a `prerm` eltávolításkor ugyanezt teszi).
+
+Panelhez adás: jobb klikk a panelen → **Widgetek hozzáadása…** → keresés: `Kijelző váltó` → húzd a panelre.
+
+Módosítás után a widgetet újra kell építeni és telepíteni (`packaging/deb/build_deb.sh`, majd `sudo apt install ./dist/monitor-config_LOQ.deb`); a már futó widget a plasmashell újraindítása után tölti be az új QML-t:
+
+```bash
+monitor-config --restart-shell
+```
+
 ## Telepítés
 
 A program Debian-alapú rendszeren `.deb` csomagból telepíthető.
 
+Csomag építése a projekt gyökeréből (kimenet: `dist/monitor-config_LOQ.deb`):
+
+```bash
+packaging/deb/build_deb.sh
+```
+
 Telepítés helyi csomagból:
 
 ```bash
-sudo apt install ./monitor-config_*.deb
+sudo apt install ./dist/monitor-config_LOQ.deb
 ```
 
 Telepítés után indítható:
@@ -176,71 +212,70 @@ Ha a szoftverforrás helyesen van telepítve, az `apt update` kimenetében megje
 
 ## Függőségek
 
-Főbb futási függőségek:
+A futási függőségek a `packaging/deb/control` szerint:
 
 ```text
-Python 3
-PyQt5
-xrandr
-kscreen-doctor
+python3
+python3-pyside6.qtcore
+python3-pyside6.qtgui
+python3-pyside6.qtwidgets
+bash
+libkscreen-bin          # kscreen-doctor
+plasma-workspace        # ajánlott (Recommends)
 ```
 
-Debian / KDE alatt szükséges csomagok például:
+Kézi telepítés:
 
 ```bash
-sudo apt install python3-pyqt5 x11-xserver-utils libkscreen-bin
+sudo apt install python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtwidgets libkscreen-bin
 ```
 
-Értesítésekhez és kapcsolódó integrációhoz szükség lehet még:
-
-```bash
-sudo apt install python3-gi gir1.2-notify-0.7 libnotify-bin
-```
-
-A pontos függőségeket a Debian-csomag vezérlőfájlja tartalmazza.
+Opcionális: a hangváltáshoz `pactl` (`pulseaudio-utils`, PipeWire mellett is), az értesítésekhez `python3-gi` + `gir1.2-notify-0.7` vagy `libnotify-bin` (`notify-send`).
 
 ## Projektstruktúra
 
-A projekt moduláris felépítést használ.
-
 ```text
-Kijelzo/
-├── main.py
+Monitor-Config/
+├── main.py                     # belépési pont, parancssori kapcsolók
 ├── monitor_config/
-│   ├── app.py
-│   ├── autodetect.py
-│   ├── command_utils.py
-│   ├── log_utils.py
-│   ├── profiles.py
-│   ├── version_info.py
-│   └── xrandr_input.py
-├── packaging/
-│   └── deb/
-├── README.md
-└── .gitignore
+│   ├── app.py                  # profil → kscreen-doctor parancs, szerepek azonosítása
+│   ├── main_window.py          # grafikus felület (PySide6)
+│   ├── cli.py                  # ablak nélküli --apply / --status / --version / --restart-shell
+│   ├── troubleshoot_window.py  # hibaelhárító ablak
+│   ├── setup_dialog.py         # első kijelzőfelvétel párbeszédablak
+│   ├── audio_switch.py         # hangkimenet-váltás (pactl)
+│   ├── autodetect.py           # aktuális profil felismerése
+│   ├── kscreen_input.py        # kscreen-doctor kimenet értelmezése, mentett állapot
+│   ├── continuous_monitor.py   # folyamatos háttér-diagnosztika
+│   ├── plasma_utils.py         # plasmashell biztonságos újraindítása
+│   ├── notifications.py        # asztali értesítések
+│   ├── profiles.py             # profildefiníciók
+│   ├── command_utils.py        # külső parancsok futtatása
+│   ├── log_utils.py, config.py # naplózás, útvonalak, DRY_RUN
+│   ├── version_info.py         # verzió (APP_VERSION) — egyetlen forrás
+│   └── assets/icons/
+├── packaging/deb/
+│   ├── build_deb.sh, control, postinst, prerm
+│   └── root/                   # /usr/bin/monitor-config, .desktop, APT-forrás, plasmoid
+├── changelog.md
+└── README.md
 ```
-
-A modulok fő feladatai:
-
-- `main.py` – alkalmazásindítás;
-- `app.py` – grafikus felület és vezérlés;
-- `autodetect.py` – kijelzők felismerése;
-- `xrandr_input.py` – élő vagy mentett `xrandr`-adatok kezelése;
-- `profiles.py` – kijelzőprofilok és parancsok;
-- `command_utils.py` – külső parancsok biztonságos futtatása;
-- `log_utils.py` – naplózás;
-- `version_info.py` – verzió- és csatornaadatok.
 
 ## Naplózás
 
 A program működése naplófájlban követhető.
 
-A pontos naplóútvonalat a program Névjegy ablaka vagy az indulási kimenet jelzi.
+A napló tartós helyen van (újraindítás után is megmarad):
+
+```text
+~/.local/state/monitor-config/monitor_config.log
+~/.local/state/monitor-config/continuous_monitor.log
+```
 
 Élő megfigyeléshez:
 
 ```bash
-tail -f /naplo/pontos/eleresi/utja
+tail -f ~/.local/state/monitor-config/monitor_config.log
 ```
 
 A napló többek között tartalmazhatja:
@@ -256,18 +291,10 @@ A napló többek között tartalmazhatja:
 
 Elsőként az alábbi parancsok kimenetét érdemes ellenőrizni.
 
-### X11
-
-```bash
-echo "$XDG_SESSION_TYPE"
-xrandr --query
-```
-
-### Wayland
-
 ```bash
 echo "$XDG_SESSION_TYPE"
 kscreen-doctor -o
+monitor-config --status
 ```
 
 ### Programindítás terminálból
@@ -284,9 +311,7 @@ Tervezett vagy lehetséges további fejlesztések:
 
 - további gép- és kijelzőprofilok;
 - profilok külső konfigurációs fájlba szervezése;
-- parancssori profilalkalmazás;
-- `--status`, `--version`, `--about` és diagnosztikai kapcsolók;
-- modernebb grafikus felület;
+- `--about` és további diagnosztikai kapcsolók;
 - egyszerűbb egyéni profilkészítés;
 - stabilabb és külön kezelhető audioprofilok.
 

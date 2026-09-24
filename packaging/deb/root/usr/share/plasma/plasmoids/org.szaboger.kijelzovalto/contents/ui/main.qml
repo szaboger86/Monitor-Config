@@ -23,26 +23,41 @@ PlasmoidItem {
     readonly property string cmdStart: "systemctl --user start " + serviceName
     readonly property string cmdStop: "systemctl --user stop " + serviceName
     readonly property string cmdBacklight: "bash -c \"cat /sys/class/backlight/*/brightness 2>/dev/null | head -n1\""
-    readonly property string cmdHdmi: "bash -c \"xrandr --query 2>/dev/null | grep HDMI\""
-    readonly property string cmdSoundbar: "bash -c \"pactl list short sinks 2>/dev/null\""
+    // Wayland alatt nincs xrandr-kép a kimenetekről — a KScreen állapotát kérdezzük le.
+    readonly property string cmdHdmi: "kscreen-doctor -o"
+    // LC_ALL=C: a mezőnevek (Name/Description/State) ne legyenek lokalizálva.
+    readonly property string cmdSoundbar: "env LC_ALL=C pactl list sinks"
 
-    // A tényleges kijelző-profilváltást a monitor-config projekt (main.py) végzi,
+    // Ugyanazok a kulcsszavak, mint az audio_switch.py SOUNDBAR_KEYWORDS-ében —
+    // a Name és Description mezőkre illesztve, kisbetűsítve.
+    readonly property var soundbarKeywords: ["harman", "soundbar", "hdmi"]
+
+    // A tényleges kijelző-profilváltást a telepített monitor-config végzi,
     // a widget csak meghívja azt --apply-jal — a kapcsolási logika ott marad egy helyen.
-    readonly property string monitorConfigPython: "/home/szaboger/Projects/Kijelzo/.venv/bin/python"
-    readonly property string monitorConfigMain: "/home/szaboger/Projects/Kijelzo/main.py"
+    readonly property string monitorConfig: "/usr/bin/monitor-config"
+    readonly property string cmdApplyPrefix: monitorConfig + " --apply "
+    readonly property string cmdCurrentProfile: monitorConfig + " --status"
+    readonly property string cmdVersion: monitorConfig + " --version"
+    readonly property string cmdRestartShell: monitorConfig + " --restart-shell"
+    // setsid -f: a főablak leválik a widgetről, a DataSource azonnal visszakapja a vezérlést.
+    readonly property string cmdOpenMainWindow: "setsid -f " + monitorConfig + " >/dev/null 2>&1"
 
+    // name: a belső profilnév (--apply ezt kapja); label: a GUI-val / cli.py
+    // DISPLAY_NAMES-szel egyező megjelenített név.
     readonly property var profileButtons: [
-        { name: "Laptop (csak)", label: i18n("💻  Laptop (csak)") },
-        { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop + Soundbar") },
-        { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Laptop + TV + Soundbar") }
+        { name: "Laptop (csak)", label: i18n("💻  Laptop mód") },
+        { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop mód + Zene") },
+        { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Film / sorozat mód") }
     ]
 
     function applyProfileCommand(profileName) {
-        return monitorConfigPython + " " + monitorConfigMain + " --apply \"" + profileName + "\"";
+        return cmdApplyPrefix + "\"" + profileName + "\"";
     }
 
-    readonly property string cmdCurrentProfile: monitorConfigPython + " " + monitorConfigMain + " --status"
     property string currentProfileName: i18n("Lekérdezés…")
+    property string appVersion: ""
+    property bool profileBusy: false
+    property bool shellBusy: false
 
     Plasmoid.icon: "video-display"
     Plasmoid.status: serviceActive ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
@@ -53,6 +68,58 @@ PlasmoidItem {
 
     switchWidth: Kirigami.Units.gridUnit * 14
     switchHeight: Kirigami.Units.gridUnit * 14
+
+    function parseHdmiState(text) {
+        // A kscreen-doctor akkor is színkódol, ha nem terminálba ír.
+        const clean = text.replace(/\x1b\[[0-9;]*m/g, "");
+        const blocks = clean.split(/^Output:/m).slice(1);
+        let found = false;
+        let connected = false;
+        let enabled = false;
+
+        for (const block of blocks) {
+            const lines = block.split("\n").map(l => l.trim());
+            // Első sor: "<id> <név>", pl. "526 HDMI-1-0"
+            const name = (lines[0].split(/\s+/)[1] || "");
+            if (name.toUpperCase().indexOf("HDMI") === -1)
+                continue;
+            found = true;
+            const isConnected = lines.indexOf("connected") !== -1;
+            connected = connected || isConnected;
+            enabled = enabled || (isConnected && lines.indexOf("enabled") !== -1);
+        }
+
+        if (!found)
+            return i18n("Nincs HDMI kimenet");
+        if (enabled)
+            return i18n("Aktív");
+        if (connected)
+            return i18n("Csatlakoztatva, kikapcsolva");
+        return i18n("Lecsatlakoztatva");
+    }
+
+    function parseSoundbarState(text) {
+        const blocks = text.split(/^Sink #/m).slice(1);
+
+        for (const block of blocks) {
+            const name = (block.match(/^\s*Name:\s*(.+)$/m) || [])[1] || "";
+            const description = (block.match(/^\s*Description:\s*(.+)$/m) || [])[1] || "";
+            const haystack = (name + " " + description).toLowerCase();
+            if (!soundbarKeywords.some(k => haystack.indexOf(k) !== -1))
+                continue;
+
+            const state = ((block.match(/^\s*State:\s*(\S+)/m) || [])[1] || "").toUpperCase();
+            if (state === "RUNNING")
+                return i18n("Aktív (lejátszás)");
+            if (state === "IDLE")
+                return i18n("Üresjárat");
+            if (state === "SUSPENDED")
+                return i18n("Felfüggesztve");
+            return state === "" ? i18n("ismeretlen") : state;
+        }
+
+        return i18n("Nem elérhető");
+    }
 
     Plasma5Support.DataSource {
         id: executable
@@ -69,24 +136,20 @@ PlasmoidItem {
                     ? i18n("N/A")
                     : (parseInt(out, 10) === 0 ? i18n("Elsötétítve") : i18n("Aktív"));
             } else if (sourceName === root.cmdHdmi) {
-                if (out === "") {
-                    root.hdmiState = i18n("Nincs HDMI kimenet");
-                } else if (out.indexOf(" connected") !== -1) {
-                    root.hdmiState = i18n("Aktív");
-                } else {
-                    root.hdmiState = i18n("Lecsatlakoztatva");
-                }
+                root.hdmiState = out === "" ? i18n("N/A") : root.parseHdmiState(out);
             } else if (sourceName === root.cmdSoundbar) {
-                root.soundbarState = out.indexOf("RUNNING") !== -1
-                    ? i18n("Aktív (lejátszás)")
-                    : i18n("Üresjárat / felfüggesztve");
+                root.soundbarState = out === "" ? i18n("N/A") : root.parseSoundbarState(out);
             } else if (sourceName === root.cmdStart || sourceName === root.cmdStop) {
-                root.refreshStatus();
+                root.refreshLight();
             } else if (sourceName === root.cmdCurrentProfile) {
                 root.currentProfileName = out === "" ? i18n("ismeretlen") : out;
-            } else if (sourceName.indexOf(root.monitorConfigPython) === 0) {
+            } else if (sourceName === root.cmdVersion) {
+                root.appVersion = out;
+            } else if (sourceName === root.cmdRestartShell) {
+                root.shellBusy = false;
+            } else if (sourceName.indexOf(root.cmdApplyPrefix) === 0) {
                 root.profileBusy = false;
-                root.refreshStatus();
+                root.refreshAll();
             }
 
             disconnectSource(sourceName);
@@ -97,13 +160,17 @@ PlasmoidItem {
         }
     }
 
-    property bool profileBusy: false
-
-    function refreshStatus() {
+    // Olcsó lekérdezések (systemctl, sysfs, kscreen-doctor, pactl).
+    function refreshLight() {
         executable.exec(cmdStatus);
         executable.exec(cmdBacklight);
         executable.exec(cmdHdmi);
         executable.exec(cmdSoundbar);
+    }
+
+    // A --status egy Python-indítás — ritkábban futtatjuk.
+    function refreshAll() {
+        refreshLight();
         executable.exec(cmdCurrentProfile);
     }
 
@@ -122,12 +189,32 @@ PlasmoidItem {
         executable.exec(applyProfileCommand(profileName));
     }
 
+    function restartShell() {
+        shellBusy = true;
+        executable.exec(cmdRestartShell);
+    }
+
+    function openMainWindow() {
+        executable.exec(cmdOpenMainWindow);
+        root.expanded = false;
+    }
+
+    onExpandedChanged: if (expanded) refreshAll()
+
+    // Nyitott popup mellett az olcsó állapotsorok frissen tartása.
     Timer {
         interval: 5000
+        running: root.expanded
+        repeat: true
+        onTriggered: root.refreshLight()
+    }
+
+    // Háttérben (tooltiphez) teljes frissítés félpercenként.
+    Timer {
+        interval: 30000
         running: true
         repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refreshStatus()
+        onTriggered: root.refreshAll()
     }
 
     compactRepresentation: MouseArea {
@@ -153,7 +240,7 @@ PlasmoidItem {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
             level: 3
-            text: i18n("Laptop kijelző energiakezelés")
+            text: i18n("Kijelző-profilok")
         }
 
         RowLayout {
@@ -173,6 +260,31 @@ PlasmoidItem {
             }
         }
 
+        Repeater {
+            model: root.profileButtons
+
+            delegate: PlasmaComponents3.Button {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.smallSpacing
+                Layout.rightMargin: Kirigami.Units.smallSpacing
+                text: modelData.label
+                enabled: !root.profileBusy && !root.shellBusy
+                onClicked: root.applyProfile(modelData.name)
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            visible: root.profileBusy || root.shellBusy
+            opacity: 0.7
+            font.italic: true
+            text: root.profileBusy
+                ? i18n("Profil alkalmazása… (a plasmashell röviden újraindul)")
+                : i18n("Asztal helyreállítása… (a plasmashell újraindul)")
+            wrapMode: Text.WordWrap
+        }
+
         Kirigami.Separator {
             Layout.fillWidth: true
         }
@@ -183,7 +295,8 @@ PlasmoidItem {
 
             QQC2.Label {
                 Layout.fillWidth: true
-                text: i18n("Automatikus elsötétítés idle esetén")
+                text: i18n("Laptop kijelző automatikus elsötétítése idle esetén")
+                wrapMode: Text.WordWrap
             }
 
             PlasmaComponents3.Switch {
@@ -243,43 +356,46 @@ PlasmoidItem {
             Layout.margins: Kirigami.Units.smallSpacing
             icon.name: "view-refresh"
             text: i18n("Frissítés")
-            onClicked: root.refreshStatus()
+            onClicked: root.refreshAll()
         }
 
         Kirigami.Separator {
             Layout.fillWidth: true
         }
 
-        PlasmaExtras.Heading {
+        RowLayout {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            level: 4
-            text: i18n("Kijelző-profilok")
-        }
 
-        Repeater {
-            model: root.profileButtons
-
-            delegate: PlasmaComponents3.Button {
+            PlasmaComponents3.Button {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.smallSpacing
-                Layout.rightMargin: Kirigami.Units.smallSpacing
-                text: modelData.label
-                enabled: !root.profileBusy
-                onClicked: root.applyProfile(modelData.name)
+                icon.name: "view-restore"
+                text: i18n("Asztal helyreállítása")
+                enabled: !root.profileBusy && !root.shellBusy
+                onClicked: root.restartShell()
+            }
+
+            PlasmaComponents3.Button {
+                Layout.fillWidth: true
+                icon.name: "window-new"
+                text: i18n("Főablak megnyitása")
+                onClicked: root.openMainWindow()
             }
         }
 
         QQC2.Label {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            visible: root.profileBusy
-            opacity: 0.7
-            font.italic: true
-            text: i18n("Profil alkalmazása… (a plasmashell röviden újraindul)")
-            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignRight
+            visible: root.appVersion !== ""
+            opacity: 0.5
+            font: Kirigami.Theme.smallFont
+            text: i18n("monitor-config %1", root.appVersion)
         }
     }
 
-    Component.onCompleted: refreshStatus()
+    Component.onCompleted: {
+        refreshAll();
+        executable.exec(cmdVersion);
+    }
 }

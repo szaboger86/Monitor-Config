@@ -25,6 +25,8 @@ sed -i "s/@VERSION@/${VERSION}/" "$BUILD_DIR/DEBIAN/control"
 cp packaging/deb/postinst "$BUILD_DIR/DEBIAN/postinst"
 cp packaging/deb/prerm "$BUILD_DIR/DEBIAN/prerm"
 cp -a packaging/deb/root/. "$BUILD_DIR/"
+# A plasmoid verziója is a version_info.APP_VERSION-ból töltődik, mint a control-é.
+sed -i "s/@VERSION@/${VERSION}/" "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/metadata.json"
 
 # Programfájlok csomagolása
 mkdir -p "$BUILD_DIR/usr/share/monitor-config"
