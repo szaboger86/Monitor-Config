@@ -66,7 +66,19 @@ A kijelzők egy korábban elmentett állapota („Kijelzők újrafelvétele” a
 ~/.config/monitor-config/kscreen-input.txt
 ```
 
-Profilváltás után a program újraindítja a plasmashell-t, hogy az asztal-konténer ne ragadjon be a régi kiosztásban.
+Profilváltás után a program alapból újraindítja a plasmashell-t, hogy az asztal-konténer ne ragadjon be a régi kiosztásban. Ez a Beállítások ablakban kikapcsolható.
+
+## Beállítások
+
+A főablak címsorában lévő fogaskerék gomb, a widget fogaskerék ikonja vagy a `monitor-config --settings` nyitja meg. A változások azonnal mentődnek ide:
+
+```text
+~/.config/monitor-config/settings.json
+```
+
+Jelenlegi beállítás:
+
+- **Plasmashell újraindítása profilváltás után** (alapból bekapcsolva): az asztal-konténer hibája (fekete asztal, eltűnt ikonok) ellen van. Kikapcsolva a váltás gyorsabb, és a panel sem villan; ha az asztal mégis beragad, az „Asztal helyreállítása” gombbal kézzel újraindítható. A GUI-ból és a `--apply`-jal (így a widgetből) indított váltásra egyaránt érvényes.
 
 ## Profilok
 
@@ -136,6 +148,7 @@ monitor-config --apply "Laptop + TV + Soundbar"  # profil alkalmazása ablak né
 monitor-config --status                         # a jelenlegi profil megjelenített neve (pl. „Laptop mód + Zene”)
 monitor-config --version                        # a telepített verziószám
 monitor-config --restart-shell                  # asztal-helyreállítás: csak a plasmashell újraindítása
+monitor-config --settings                       # csak a Beállítások ablak
 monitor-config --dry                            # tesztmód, a parancsok csak naplózódnak
 ```
 
@@ -150,6 +163,7 @@ Mit tud:
 - a jelenlegi profil kijelzése (`monitor-config --status`);
 - profilváltó gombok (Laptop mód / Laptop mód + Zene / Film / sorozat mód) — a gomb a `monitor-config --apply "<belső név>"` parancsot hívja, a váltási logika tehát egy helyen, a programban marad;
 - „Asztal helyreállítása” (`monitor-config --restart-shell`) és „Főablak megnyitása” gomb;
+- fogaskerék ikon a címsorban: a Beállítások ablak (`monitor-config --settings`);
 - állapotsorok: HDMI kimenet (`kscreen-doctor -o`), Soundbar sink állapota (`pactl`, ugyanazokkal a kulcsszavakkal, mint az `audio_switch.py`), eDP panel háttérvilágítása;
 - kapcsoló a laptop kijelző idle-elsötétítéséhez (`edp-blank.service` felhasználói systemd-szolgáltatás — ez nem része a csomagnak, külön kell telepíteni);
 - a widget alján a telepített verziószám (`monitor-config --version`).
@@ -242,6 +256,8 @@ Monitor-Config/
 │   ├── main_window.py          # grafikus felület (PySide6)
 │   ├── cli.py                  # ablak nélküli --apply / --status / --version / --restart-shell
 │   ├── troubleshoot_window.py  # hibaelhárító ablak
+│   ├── settings_window.py      # Beállítások ablak (QMainWindow)
+│   ├── settings.py             # felhasználói beállítások (settings.json)
 │   ├── setup_dialog.py         # első kijelzőfelvétel párbeszédablak
 │   ├── audio_switch.py         # hangkimenet-váltás (pactl)
 │   ├── autodetect.py           # aktuális profil felismerése

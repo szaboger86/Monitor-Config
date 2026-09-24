@@ -41,6 +41,7 @@ PlasmoidItem {
     readonly property string cmdRestartShell: monitorConfig + " --restart-shell"
     // setsid -f: a főablak leválik a widgetről, a DataSource azonnal visszakapja a vezérlést.
     readonly property string cmdOpenMainWindow: "setsid -f " + monitorConfig + " >/dev/null 2>&1"
+    readonly property string cmdOpenSettings: "setsid -f " + monitorConfig + " --settings >/dev/null 2>&1"
 
     // name: a belső profilnév (--apply ezt kapja); label: a GUI-val / cli.py
     // DISPLAY_NAMES-szel egyező megjelenített név.
@@ -183,8 +184,9 @@ PlasmoidItem {
     }
 
     function applyProfile(profileName) {
-        // A monitor-config a profilváltás után újraindítja a plasmashell-t,
-        // emiatt ez a popup is bezáródhat egy pillanatra a váltás közben.
+        // A monitor-config a profilváltás után (ha a Beállításokban be van
+        // kapcsolva) újraindítja a plasmashell-t, emiatt ez a popup is
+        // bezáródhat egy pillanatra a váltás közben.
         profileBusy = true;
         executable.exec(applyProfileCommand(profileName));
     }
@@ -196,6 +198,11 @@ PlasmoidItem {
 
     function openMainWindow() {
         executable.exec(cmdOpenMainWindow);
+        root.expanded = false;
+    }
+
+    function openSettings() {
+        executable.exec(cmdOpenSettings);
         root.expanded = false;
     }
 
@@ -236,11 +243,25 @@ PlasmoidItem {
 
         spacing: Kirigami.Units.smallSpacing
 
-        PlasmaExtras.Heading {
+        RowLayout {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.smallSpacing
-            level: 3
-            text: i18n("Kijelző-profilok")
+
+            PlasmaExtras.Heading {
+                Layout.fillWidth: true
+                level: 3
+                text: i18n("Kijelző-profilok")
+            }
+
+            PlasmaComponents3.ToolButton {
+                icon.name: "configure"
+                display: QQC2.AbstractButton.IconOnly
+                text: i18n("Beállítások")
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                onClicked: root.openSettings()
+            }
         }
 
         RowLayout {
@@ -280,7 +301,7 @@ PlasmoidItem {
             opacity: 0.7
             font.italic: true
             text: root.profileBusy
-                ? i18n("Profil alkalmazása… (a plasmashell röviden újraindul)")
+                ? i18n("Profil alkalmazása…")
                 : i18n("Asztal helyreállítása… (a plasmashell újraindul)")
             wrapMode: Text.WordWrap
         }

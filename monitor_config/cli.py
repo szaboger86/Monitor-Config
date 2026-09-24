@@ -18,6 +18,7 @@ from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
 from .profiles import KSCREEN_PROFILES
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 
 # Ugyanaz a megjelenítendő névtérkép, mint a GUI állapotsorában (main_window.py).
 DISPLAY_NAMES = {
@@ -108,10 +109,12 @@ def apply_profile_headless(name: str) -> int:
 
         switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}).get("enabled_roles", ()), logf)
 
-        if DRY_RUN:
+        if not get_setting(RESTART_PLASMASHELL_AFTER_APPLY):
+            log(logf, "[PLASMA] újraindítás profilváltás után kikapcsolva (Beállítások)")
+        elif DRY_RUN:
             log(logf, "[DRY] would restart plasmashell (profilváltás után)")
         else:
-            log(logf, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
+            log(logf, "[PLASMA] újraindítás profilváltás után (asztal-konténer hiba elkerülése)")
             restart_plasmashell_detached(logf)
 
         notify("Kijelző beállítva", "Profil alkalmazva (KScreen).", "normal", 4000, logf)

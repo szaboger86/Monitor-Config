@@ -20,6 +20,12 @@ def main() -> int:
 
         return restart_shell_headless()
 
+    if "--settings" in sys.argv:
+        from monitor_config.settings_window import main as settings_main
+
+        settings_main()
+        return 0
+
     if "--apply" in sys.argv:
         idx = sys.argv.index("--apply")
         try:

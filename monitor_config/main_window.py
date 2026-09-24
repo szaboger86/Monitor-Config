@@ -6,7 +6,7 @@ A tényleges profilváltás-logika a `.app` modulban van (Qt-független) —
 ez a fájl csak a megjelenítést és a felhasználói interakciót kezeli.
 
 Layout (2026-09-11 véglegesített terv, ThinkPad ágról átemelve):
-  1. Címsor: "Kijelző beállítások" (+ halvány telepített/dev jelző)
+  1. Címsor: "Kijelző beállítások" (+ halvány telepített/dev jelző, Beállítások, Névjegy)
   2. Státuszsor: jelenlegi KScreen állapot, mindig látható
   3. Két másodlagos gomb: Automatikus felismerés / Kijelzők újrafelvétele
   4. Három nagy profil-csempe egymás mellett
@@ -59,6 +59,8 @@ from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
 from .profiles import KSCREEN_PROFILES, PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
+from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .troubleshoot_window import TroubleshootWindow
 from .version_info import APP_NAME, APP_VERSION, get_window_title
@@ -250,6 +252,7 @@ class MainWindow(QWidget):
         super().__init__()
         self.log_file = log_open()
         self.troubleshoot_window: TroubleshootWindow | None = None
+        self.settings_window: SettingsWindow | None = None
 
         self.setWindowTitle(get_window_title(DRY_RUN))
         self.setWindowIcon(QIcon.fromTheme("video-display"))
@@ -287,8 +290,18 @@ class MainWindow(QWidget):
             help_btn.setText("ℹ")
         help_btn.clicked.connect(self.show_about)
 
+        settings_btn = QPushButton()
+        settings_btn.setFlat(True)
+        settings_btn.setToolTip("Beállítások")
+        ico = QIcon.fromTheme("configure")
+        if ico.isNull():
+            ico = QIcon(str(ICONS_DIR / "settings.svg"))
+        settings_btn.setIcon(ico)
+        settings_btn.clicked.connect(self.open_settings)
+
         titlebar.addWidget(title_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(self.origin_tag, 0, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(help_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(titlebar)
 
@@ -452,8 +465,11 @@ class MainWindow(QWidget):
                 roles = KSCREEN_PROFILES.get(name, {}).get("enabled_roles", ())
                 switch_audio_for_profile(roles, self.log_file)
 
-                log(self.log_file, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
-                restart_plasmashell_detached(self.log_file)
+                if get_setting(RESTART_PLASMASHELL_AFTER_APPLY):
+                    log(self.log_file, "[PLASMA] újraindítás profilváltás után (asztal-konténer hiba elkerülése)")
+                    restart_plasmashell_detached(self.log_file)
+                else:
+                    log(self.log_file, "[PLASMA] újraindítás profilváltás után kikapcsolva (Beállítások)")
 
                 self.sb_msg.setText(f"Aktuális állapot: {display_name}")
                 self._highlight_active_tile(name)
@@ -539,6 +555,13 @@ class MainWindow(QWidget):
         finally:
             self.b_restart_shell.setEnabled(True)
             self.reload()
+
+    def open_settings(self):
+        if self.settings_window is None:
+            self.settings_window = SettingsWindow(self.log_file, parent=self)
+        self.settings_window.show()
+        self.settings_window.raise_()
+        self.settings_window.activateWindow()
 
     def open_troubleshoot(self):
         if self.troubleshoot_window is None:

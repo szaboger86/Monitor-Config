@@ -9,6 +9,20 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 ## 2026-09-24
 
+### Új: Beállítások ablak, kikapcsolható plasmashell-újraindítás
+
+A profilváltás utáni plasmashell-újraindítás mostantól kikapcsolható. A
+kapcsoló egy új, önálló **Beállítások** ablakba került
+(`settings_window.py`, QMainWindow), nem a főablakba vagy a
+Hibaelhárításba. Megnyitható a főablak címsorának fogaskerék gombjával, a
+widget fogaskerék ikonjával és a `monitor-config --settings` kapcsolóval.
+
+A beállítás a `~/.config/monitor-config/settings.json`-ba mentődik
+(`settings.py`, Qt-független, így a headless `--apply` is olvassa).
+Hiányzó vagy sérült fájl esetén az alapérték (bekapcsolva) érvényes. A
+kézi „Asztal helyreállítása” (`--restart-shell`) a beállítástól
+függetlenül mindig újraindít.
+
 ### Hiba: profilváltás után a hang megkerülte az EasyEffects-et
 
 **Tünet:** Profilváltás után a Spotify közvetlenül a Soundbar hardveres
