@@ -7,6 +7,16 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-25 — 0.3.2
+
+- A kscreen-doctor hibakimenetre írt, de nem hiba jellegű visszajelzései
+  („Taddaaa! Found mode”, „Output N set mode”, „Set output position”,
+  „kscreen.qscreen: Screen added”) a naplóba `STDERR_INFO:`-ként kerülnek,
+  a csendes terminálba nem. A valódi hibák (`STDERR_RAW:`) továbbra is
+  látszanak. Ezzel kész a CLI parancskészlet utolsó hátralévő pontja is.
+
+
+
 ## 2026-09-25 — 0.3.1
 
 - Plasmoid az új profilokhoz igazítva: a Laptop és Film gombokon leíró

@@ -12,9 +12,10 @@ from .config import DRY_RUN, LOG_FILE_PATH
 QUIET_TERMINAL = False
 
 # Ezekkel kezdődő sorok csak a naplóba mennek, a terminálba nem
-# (futtatott parancs, nyers kimenet, kilépőkód).
-# A hibakimenet (STDERR_RAW) továbbra is látszik.
-_NOISY_PREFIXES = ("$ ", "STDOUT_RAW:", "RC=")
+# (futtatott parancs, nyers kimenet, kilépőkód, a kscreen-doctor hibakimenetre
+# írt, de nem hiba jellegű visszajelzései). A valódi hibakimenet (STDERR_RAW)
+# továbbra is látszik.
+_NOISY_PREFIXES = ("$ ", "STDOUT_RAW:", "STDERR_INFO:", "RC=")
 
 
 def set_quiet_terminal(quiet: bool):
