@@ -182,7 +182,7 @@ Telepítés: a `.deb` a widgetet a `/usr/share/plasma/plasmoids/` alá teszi, a 
 
 Panelhez adás: jobb klikk a panelen → **Widgetek hozzáadása…** → keresés: `Kijelző váltó` → húzd a panelre.
 
-Módosítás után a widgetet újra kell építeni és telepíteni (`packaging/deb/build_deb.sh`, majd `sudo apt install ./dist/monitor-config_LOQ.deb`); a már futó widget a plasmashell újraindítása után tölti be az új QML-t:
+Módosítás után a widgetet újra kell építeni és telepíteni (`packaging/deb/build_deb.sh`, majd `sudo apt install ./dist/monitor-config-LOQ-<verzió>.deb`); a már futó widget a plasmashell újraindítása után tölti be az új QML-t:
 
 ```bash
 monitor-config --restart-shell
@@ -192,7 +192,7 @@ monitor-config --restart-shell
 
 A program Debian-alapú rendszeren `.deb` csomagból telepíthető.
 
-Csomag építése a projekt gyökeréből (kimenet: `dist/monitor-config_LOQ.deb`):
+Csomag építése a projekt gyökeréből (kimenet: `dist/monitor-config-LOQ-<verzió>.deb`):
 
 ```bash
 packaging/deb/build_deb.sh
@@ -201,7 +201,7 @@ packaging/deb/build_deb.sh
 Telepítés helyi csomagból:
 
 ```bash
-sudo apt install ./dist/monitor-config_LOQ.deb
+sudo apt install ./dist/monitor-config-LOQ-<verzió>.deb
 ```
 
 Telepítés után indítható:

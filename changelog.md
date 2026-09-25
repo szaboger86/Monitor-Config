@@ -7,6 +7,34 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-25 — 0.3.0
+
+### Hiba: Zene módban a Soundbar nem kapott jelet (beragadt DP-link)
+
+**Tünet:** Zene módra váltás után a Soundbar „nincs jel”-et mutatott, a gép
+szerint viszont minden rendben volt: a profilváltás RC=0, a sink RUNNING, az
+ALSA-eszköz (`hw:0,3`) fut, az ELD érvényes, X szerint a DP-1-0 aktív.
+
+**Ok:** a Soundbar DP-kimenetének ki-bekapcsolása (a profilváltás előtti
+reset is) újra-tréningelteti a linket, ami NVIDIA PRIME mögött néha
+beragad. Szoftveresen nem észlelhető (a `/sys/class/drm/*/enabled` X11 +
+NVIDIA alatt működő állapotban is `disabled`).
+
+**Javítás:** a Laptop mód a Soundbar kimenetét is bekapcsolva tartja (a
+laptopra pozícionálva), a hangkimenethez nem nyúl; a reset csak ugyanannak
+a felállásnak az újraalkalmazásakor fut. A Zene mód így fölösleges lett:
+a kódban megmaradt, de inaktív (`profiles.INACTIVE_PROFILES`). A Soundbar
+készenléte nem jár hotplug-gal, így kikapcsolt bar mellett is működik.
+Ha mégis beragad: ugyanannak a profilnak az újraalkalmazása megoldja.
+
+### Egyéb
+
+- Beállítások ablak: kétpaneles (bal: menüpontok, jobb: oldalak).
+- Névjegy ablak kiszervezve az `about.py`-be.
+- A .deb fájlnév tartalmazza a verziót: `monitor-config-LOQ-<verzió>.deb`.
+
+
+
 ## 2026-09-24
 
 ### Új: Beállítások ablak, kikapcsolható plasmashell-újraindítás

@@ -48,9 +48,12 @@ chmod 644 "$BUILD_DIR/usr/share/applications/monitor-config.desktop"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/metadata.json"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/contents/ui/main.qml"
 
-dpkg-deb --root-owner-group --build "$BUILD_DIR" "$OUTPUT_DIR/${PACKAGE_NAME}_LOQ.deb"
+# Kimeneti fájlnév: eszköz (ág) + verzió, pl. monitor-config-LOQ-0.3.0.deb
+DEB_FILE="$OUTPUT_DIR/${PACKAGE_NAME}-LOQ-${VERSION}.deb"
+
+dpkg-deb --root-owner-group --build "$BUILD_DIR" "$DEB_FILE"
 rm -rf build
 
 echo
 echo "Elkészült:"
-echo "$OUTPUT_DIR/${PACKAGE_NAME}_LOQ.deb"
+echo "$DEB_FILE"
