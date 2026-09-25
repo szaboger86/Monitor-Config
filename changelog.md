@@ -7,6 +7,15 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-25 — 0.3.1
+
+- Plasmoid az új profilokhoz igazítva: a Laptop és Film gombokon leíró
+  tooltip, új „Hangkimenet” sor (Soundbar / Beépített hangszóró — a Laptop
+  mód már nem vált hangot, így látszik, hová megy ténylegesen), a widget
+  tooltipjében „(hangkimenet)” jelzés, metadata leírásból kikerült a Zene mód.
+
+
+
 ## 2026-09-25 — 0.3.0
 
 ### Hiba: Zene módban a Soundbar nem kapott jelet (beragadt DP-link)

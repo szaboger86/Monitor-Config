@@ -18,6 +18,9 @@ PlasmoidItem {
     property string backlightState: i18n("N/A")
     property string hdmiState: i18n("N/A")
     property string soundbarState: i18n("N/A")
+    property string soundbarSinkName: ""
+    property string defaultSink: ""
+    readonly property bool soundbarIsDefault: soundbarSinkName !== "" && soundbarSinkName === defaultSink
 
     readonly property string cmdStatus: "systemctl --user is-active " + serviceName
     readonly property string cmdStart: "systemctl --user start " + serviceName
@@ -27,6 +30,9 @@ PlasmoidItem {
     readonly property string cmdHdmi: "kscreen-doctor -o"
     // LC_ALL=C: a mezőnevek (Name/Description/State) ne legyenek lokalizálva.
     readonly property string cmdSoundbar: "env LC_ALL=C pactl list sinks"
+    // A Laptop mód nem vált hangkimenetet, ezért azt is mutatjuk, hogy a
+    // Soundbar-e az alapértelmezett kimenet (hová megy ténylegesen a hang).
+    readonly property string cmdDefaultSink: "pactl get-default-sink"
 
     // Ugyanazok a kulcsszavak, mint az audio_switch.py SOUNDBAR_KEYWORDS-ében —
     // a Name és Description mezőkre illesztve, kisbetűsítve.
@@ -46,10 +52,12 @@ PlasmoidItem {
     // name: a belső profilnév (--apply ezt kapja); label: a GUI-val / cli.py
     // DISPLAY_NAMES-szel egyező megjelenített név.
     readonly property var profileButtons: [
-        { name: "Laptop (csak)", label: i18n("💻  Laptop mód") },
+        { name: "Laptop (csak)", label: i18n("💻  Laptop mód"),
+          hint: i18n("Beépített kijelző, a Soundbar kimenete készenlétben bekapcsolva marad. A hangkimenetet nem váltja: az marad, ami a hangerőszabályzóban be van állítva.") },
         { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop mód + Zene"), inactive: true,
           hint: i18n("Jelenleg inaktív: a Laptop mód a Soundbar kimenetét is bekapcsolva tartja, a hangkimenet a hangerőszabályzóban választható.") },
-        { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Film / sorozat mód") }
+        { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Film / sorozat mód"),
+          hint: i18n("Beépített kijelző + TV + Soundbar, a hang automatikusan a Soundbarra vált.") }
     ]
 
     function applyProfileCommand(profileName) {
@@ -65,8 +73,9 @@ PlasmoidItem {
     Plasmoid.status: serviceActive ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
 
     toolTipMainText: currentProfileName
-    toolTipSubText: i18n("eDP elsötétítés: %1\neDP: %2  ·  HDMI: %3  ·  Soundbar: %4",
-        serviceActive ? i18n("AKTÍV") : i18n("INAKTÍV"), backlightState, hdmiState, soundbarState)
+    toolTipSubText: i18n("eDP elsötétítés: %1\neDP: %2  ·  HDMI: %3  ·  Soundbar: %4%5",
+        serviceActive ? i18n("AKTÍV") : i18n("INAKTÍV"), backlightState, hdmiState, soundbarState,
+        soundbarIsDefault ? i18n(" (hangkimenet)") : "")
 
     switchWidth: Kirigami.Units.gridUnit * 14
     switchHeight: Kirigami.Units.gridUnit * 14
@@ -110,6 +119,7 @@ PlasmoidItem {
             if (!soundbarKeywords.some(k => haystack.indexOf(k) !== -1))
                 continue;
 
+            soundbarSinkName = name.trim();
             const state = ((block.match(/^\s*State:\s*(\S+)/m) || [])[1] || "").toUpperCase();
             if (state === "RUNNING")
                 return i18n("Aktív (lejátszás)");
@@ -120,6 +130,7 @@ PlasmoidItem {
             return state === "" ? i18n("ismeretlen") : state;
         }
 
+        soundbarSinkName = "";
         return i18n("Nem elérhető");
     }
 
@@ -141,6 +152,8 @@ PlasmoidItem {
                 root.hdmiState = out === "" ? i18n("N/A") : root.parseHdmiState(out);
             } else if (sourceName === root.cmdSoundbar) {
                 root.soundbarState = out === "" ? i18n("N/A") : root.parseSoundbarState(out);
+            } else if (sourceName === root.cmdDefaultSink) {
+                root.defaultSink = out;
             } else if (sourceName === root.cmdStart || sourceName === root.cmdStop) {
                 root.refreshLight();
             } else if (sourceName === root.cmdCurrentProfile) {
@@ -168,6 +181,7 @@ PlasmoidItem {
         executable.exec(cmdBacklight);
         executable.exec(cmdHdmi);
         executable.exec(cmdSoundbar);
+        executable.exec(cmdDefaultSink);
     }
 
     // A --status egy Python-indítás — ritkábban futtatjuk.
@@ -382,6 +396,18 @@ PlasmoidItem {
             }
             QQC2.Label {
                 text: root.soundbarState
+            }
+
+            QQC2.Label {
+                text: i18n("Hangkimenet:")
+                opacity: 0.7
+            }
+            QQC2.Label {
+                text: root.defaultSink === ""
+                    ? i18n("N/A")
+                    : root.soundbarIsDefault ? i18n("Soundbar")
+                    : root.defaultSink.indexOf("analog") !== -1 ? i18n("Beépített hangszóró")
+                    : root.defaultSink
             }
         }
 
