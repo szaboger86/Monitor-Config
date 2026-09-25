@@ -108,7 +108,7 @@ def apply_profile_headless(name: str) -> int:
             print(msg, file=sys.stderr)
             return 1
 
-        switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}).get("enabled_roles", ()), logf)
+        switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}), logf)
 
         if not get_setting(RESTART_PLASMASHELL_AFTER_APPLY):
             log(logf, "[PLASMA] újraindítás profilváltás után kikapcsolva (Beállítások)")

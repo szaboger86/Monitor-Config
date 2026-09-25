@@ -58,7 +58,7 @@ from .kscreen_input import clear_kscreen_input_file, has_usable_kscreen_input
 from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
-from .profiles import KSCREEN_PROFILES, PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR
+from .profiles import INACTIVE_PROFILES, KSCREEN_PROFILES, PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR, is_profile_active
 from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
@@ -74,7 +74,7 @@ DISPLAY_NAMES = {
 
 # Megjegyzés / Felirat a kártyákon
 PROFILE_SUBTITLES = {
-    PROFILE_LAPTOP: "Csak a beépített kijelző",
+    PROFILE_LAPTOP: "Beépített kijelző (+ Soundbar készenlétben)",
     PROFILE_LAPTOP_SOUNDBAR: "Beépített kijelző + Soundbar",
     PROFILE_ALL: "Beépített kijelző + TV + Soundbar",
 }
@@ -337,6 +337,10 @@ class MainWindow(QWidget):
         for profile_name in (PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR, PROFILE_ALL):
             tile = ProfileTile(profile_name)
             tile.on_click = lambda p=profile_name: self.apply_profile(p)
+            if not is_profile_active(profile_name):
+                tile.setEnabled(False)
+                tile.setToolTip(INACTIVE_PROFILES[profile_name])
+                tile.setCursor(Qt.CursorShape.ArrowCursor)
             tiles_row.addWidget(tile)
             self.tiles[profile_name] = tile
         root.addLayout(tiles_row)
@@ -462,8 +466,7 @@ class MainWindow(QWidget):
             ok, msg = run_sequence(cmds, self.log_file)
 
             if ok:
-                roles = KSCREEN_PROFILES.get(name, {}).get("enabled_roles", ())
-                switch_audio_for_profile(roles, self.log_file)
+                switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}), self.log_file)
 
                 if get_setting(RESTART_PLASMASHELL_AFTER_APPLY):
                     log(self.log_file, "[PLASMA] újraindítás profilváltás után (asztal-konténer hiba elkerülése)")
@@ -600,7 +603,7 @@ class MainWindow(QWidget):
                 )
 
             for tile in self.tiles.values():
-                tile.setEnabled(can_apply)
+                tile.setEnabled(can_apply and is_profile_active(tile.profile_name))
             self.b_auto.setEnabled(can_apply)
             self.b_relearn.setEnabled(True)
 
@@ -614,7 +617,7 @@ class MainWindow(QWidget):
 
     def _set_buttons_enabled(self, enabled: bool):
         for tile in self.tiles.values():
-            tile.setEnabled(enabled)
+            tile.setEnabled(enabled and is_profile_active(tile.profile_name))
         self.b_auto.setEnabled(enabled)
         self.b_relearn.setEnabled(True)
 
@@ -662,6 +665,8 @@ QFrame#tile {
     background: #ffffff; border: 1.5px solid #d7dbe0; border-radius: 12px;
 }
 QFrame#tile:hover { border-color: #aebbcc; }
+QFrame#tile:disabled { background: #f3f4f6; border-color: #e5e7eb; }
+QFrame#tile:disabled QLabel#tileTitle, QFrame#tile:disabled QLabel#tileSub { color: #9ca3af; }
 QFrame#tile[active="true"] { border-color: #2563eb; background: #e8f0fe; }
 
 /* A csempén belüli minden gyerek widget hátterét átlátszóra állítjuk,

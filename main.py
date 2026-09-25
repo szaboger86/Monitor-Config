@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from monitor_config.profiles import (
+    INACTIVE_PROFILES,
     KSCREEN_PROFILES,
     PROFILE_ALIASES,
     resolve_profile_name,
@@ -29,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="monitor-config",
         description="Kijelző- és hangprofil-váltó KDE Plasmához. "
                     "Kapcsoló nélkül a grafikus főablak indul.",
-        epilog="Példa: monitor-config --dry --apply zene",
+        epilog="Példa: monitor-config --dry --apply film",
     )
 
     # Egyszerre csak egy művelet adható meg.
@@ -64,14 +65,14 @@ def build_parser() -> argparse.ArgumentParser:
         "-a", "--apply",
         metavar="PROFIL",
         type=profile_argument,
-        help="alkalmazza a profilt: laptop, zene vagy film",
+        help="alkalmazza a profilt: laptop vagy film (a zene jelenleg inaktív)",
     )
     group.add_argument(
         "profile",
         nargs="?",
         metavar="PROFIL",
         type=profile_argument,
-        help="rövid forma: monitor-config zene  (ugyanaz, mint az --apply zene)",
+        help="rövid forma: monitor-config film  (ugyanaz, mint az --apply film)",
     )
 
 
@@ -111,6 +112,8 @@ def build_parser() -> argparse.ArgumentParser:
 def print_profile_list() -> int:
     for short_name, name in PROFILE_ALIASES.items():
         description = KSCREEN_PROFILES[name]["description"]
+        if name in INACTIVE_PROFILES:
+            description += " (inaktív)"
         print(f"{short_name:<8} {description}")
     return 0
 

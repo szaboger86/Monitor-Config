@@ -105,12 +105,17 @@ def set_default_sink(sink_name, logf=None) -> bool:
     return True
 
 
-def switch_audio_for_profile(profile_enabled_roles, logf=None) -> None:
+def switch_audio_for_profile(profile, logf=None) -> None:
     """
     Best-effort hangkimenet-váltás a profil enabled_roles-a alapján.
     Sosem dob kivételt — a kijelzőváltás sikerét ez nem befolyásolhatja.
     """
     try:
+        if not profile.get("switch_audio", True):
+            log(logf, "[AUDIO] ez a profil nem vált hangkimenetet (a hangerőszabályzó szerinti marad)")
+            return
+
+        profile_enabled_roles = profile.get("enabled_roles", ())
         if "soundbar" in profile_enabled_roles:
             target = _find_sink(SOUNDBAR_KEYWORDS, exclude_keywords=(), logf=logf)
             if target is None:

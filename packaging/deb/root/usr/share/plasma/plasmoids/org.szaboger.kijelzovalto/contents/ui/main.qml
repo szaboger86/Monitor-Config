@@ -47,7 +47,8 @@ PlasmoidItem {
     // DISPLAY_NAMES-szel egyező megjelenített név.
     readonly property var profileButtons: [
         { name: "Laptop (csak)", label: i18n("💻  Laptop mód") },
-        { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop mód + Zene") },
+        { name: "Laptop + Soundbar", label: i18n("💻 🔊  Laptop mód + Zene"), inactive: true,
+          hint: i18n("Jelenleg inaktív: a Laptop mód a Soundbar kimenetét is bekapcsolva tartja, a hangkimenet a hangerőszabályzóban választható.") },
         { name: "Laptop + TV + Soundbar", label: i18n("💻 📺 🔊  Film / sorozat mód") }
     ]
 
@@ -289,8 +290,20 @@ PlasmoidItem {
                 Layout.leftMargin: Kirigami.Units.smallSpacing
                 Layout.rightMargin: Kirigami.Units.smallSpacing
                 text: modelData.label
-                enabled: !root.profileBusy && !root.shellBusy
+                enabled: !modelData.inactive && !root.profileBusy && !root.shellBusy
                 onClicked: root.applyProfile(modelData.name)
+                QQC2.ToolTip.text: modelData.hint || ""
+                QQC2.ToolTip.visible: !!modelData.hint && hoverArea.containsMouse
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+
+                // A letiltott gomb nem kap hover-eseményt, ezért a tooltiphez
+                // külön, kattintást át nem vevő hover-terület kell.
+                MouseArea {
+                    id: hoverArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                }
             }
         }
 

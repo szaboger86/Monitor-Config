@@ -30,6 +30,7 @@ from .kscreen_input import (
     parse_kscreen_text,
 )
 from .profiles import (
+    INACTIVE_PROFILES,
     KSCREEN_PROFILES,
     PROFILE_ALL,
     PROFILE_LAPTOP,
@@ -125,6 +126,8 @@ def _classify_saved_outputs():
 def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str]:
     if profile_name not in KSCREEN_PROFILES:
         raise RuntimeError(f"Ismeretlen profil: {profile_name}")
+    if profile_name in INACTIVE_PROFILES:
+        raise RuntimeError(INACTIVE_PROFILES[profile_name])
 
     rc, live_text, err = run_cmd("kscreen-doctor -o", logf)
     if rc != 0:
@@ -155,7 +158,8 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
             )
 
     if profile_name == PROFILE_LAPTOP:
-        enabled = [laptop]
+        # A soundbar kimenete (ha van) bekapcsolva marad, lásd profiles.py.
+        enabled = [laptop, soundbar] if soundbar is not None else [laptop]
     elif profile_name == PROFILE_LAPTOP_SOUNDBAR:
         if soundbar is None:
             raise RuntimeError("Nem található külön Soundbar-kimenet.")
@@ -172,6 +176,10 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
 
     if profile_name == PROFILE_LAPTOP:
         positions = {laptop.name: (0, 0)}
+        if soundbar is not None:
+            # A soundbar (ál-kijelző, csak audio-útvonalhoz kell) a laptopra
+            # pozícionálva, hogy ne legyen mellette láthatatlan asztalterület.
+            positions[soundbar.name] = (0, 0)
     elif profile_name == PROFILE_LAPTOP_SOUNDBAR:
         _, laptop_w, _ = target_modes[laptop.name]
         positions = {
@@ -199,9 +207,16 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
     # kényszerít ki valódi újra-linkelést, mert a cél-állapot a RandR
     # szemében nem változik. Ezért ezeket a kimeneteket minden alkalmazás
     # előtt explicit le- majd felkapcsoljuk (lásd apply_profile).
+    #
+    # A reset viszont maga is újra-tréningelteti a linket, ami szintén
+    # beragadhat — ezért csak akkor fut, ha ugyanazt a felállást alkalmazzuk
+    # újra (ez a "javító" újraalkalmazás). Profilok közti váltáskor a már
+    # bekapcsolt kimenetekhez (pl. a mindig aktív soundbarhoz) nem nyúlunk.
+    currently_enabled = {output.name for output in connected if output.enabled}
+    reapply = currently_enabled == {output.name for output in enabled}
     reset_parts = ["kscreen-doctor"]
     for output in enabled:
-        if output.name != laptop.name:
+        if reapply and output.name != laptop.name:
             reset_parts.append(f"output.{output.output_id}.disable")
     reset_command = " ".join(reset_parts) if len(reset_parts) > 1 else None
 

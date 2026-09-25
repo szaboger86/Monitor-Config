@@ -34,10 +34,12 @@ def _detect_from_state(
             "Laptop + két külső kijelző elérhető.",
         )
 
+    # Laptop + egy külső kimenet: a Laptop mód (a soundbar kimenete ott is
+    # bekapcsolva marad, a korábbi "Laptop + Soundbar" profil inaktív).
     if len(external) == 1:
         return (
-            "Laptop + Soundbar",
-            "Laptop + egy külső kijelző elérhető.",
+            "Laptop (csak)",
+            "Laptop + egy külső kijelző (Soundbar) elérhető.",
         )
 
     return (
