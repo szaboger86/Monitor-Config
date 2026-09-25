@@ -6,7 +6,8 @@ import sys
 from monitor_config.profiles import (
     INACTIVE_PROFILES,
     KSCREEN_PROFILES,
-    PROFILE_ALIASES,
+    PROFILE_ORDER,
+    get_short_names,
     resolve_profile_name,
 )
 from monitor_config.version_info import APP_VERSION
@@ -17,7 +18,11 @@ def profile_argument(value: str) -> str:
     """Az --apply után megadott nevet belső profilnévvé alakítja."""
     profile = resolve_profile_name(value)
     if profile is None:
-        short_names = ", ".join(PROFILE_ALIASES)
+        short_names = ", ".join(
+            "/".join(get_short_names(name))
+            for name in PROFILE_ORDER
+            if name not in INACTIVE_PROFILES
+        )
         raise argparse.ArgumentTypeError(
             f"ismeretlen profil: {value!r} (választható: {short_names})"
         )
@@ -65,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-a", "--apply",
         metavar="PROFIL",
         type=profile_argument,
-        help="alkalmazza a profilt: laptop vagy film (a zene jelenleg inaktív)",
+        help="alkalmazza a profilt: laptop vagy film/tv (a zene jelenleg inaktív)",
     )
     group.add_argument(
         "profile",
@@ -110,11 +115,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def print_profile_list() -> int:
-    for short_name, name in PROFILE_ALIASES.items():
+    for name in PROFILE_ORDER:
+        short_names = "/".join(get_short_names(name))
         description = KSCREEN_PROFILES[name]["description"]
         if name in INACTIVE_PROFILES:
             description += " (inaktív)"
-        print(f"{short_name:<8} {description}")
+        print(f"{short_names:<10} {description}")
     return 0
 
 

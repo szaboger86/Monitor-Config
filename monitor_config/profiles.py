@@ -87,7 +87,13 @@ PROFILE_ALIASES = {
     "laptop": PROFILE_LAPTOP,
     "zene": PROFILE_LAPTOP_SOUNDBAR,
     "film": PROFILE_ALL,
+    "tv": PROFILE_ALL,
 }
+
+
+def get_short_names(profile_name: str) -> list[str]:
+    """Egy belső profilnév rövid nevei, pl. ['film', 'tv']."""
+    return [short for short, name in PROFILE_ALIASES.items() if name == profile_name]
 
 
 def resolve_profile_name(name: str) -> str | None:

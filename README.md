@@ -84,13 +84,13 @@ Jelenlegi beállítás:
 
 A profilok gép- és kijelzőkiosztás-függők.
 
-A három profil (belső név → megjelenített név):
+A profilok (belső név → rövid név → megjelenített név):
 
-| Belső név (`--apply`) | Megjelenített név |
-|---|---|
-| `Laptop (csak)` | Laptop mód |
-| `Laptop + Soundbar` | Laptop mód + Zene |
-| `Laptop + TV + Soundbar` | Film / sorozat mód |
+| Belső név (`--apply`) | Rövid név | Megjelenített név |
+|---|---|---|
+| `Laptop (csak)` | `laptop` | Laptop mód (a Soundbar kimenete bekapcsolva marad, hangot nem vált) |
+| `Laptop + Soundbar` | `zene` | Laptop mód + Zene — **jelenleg inaktív** (`profiles.INACTIVE_PROFILES`) |
+| `Laptop + TV + Soundbar` | `film`, `tv` | Film / sorozat mód |
 
 A konkrét kimenetnevek például az alábbiak lehetnek:
 
@@ -144,15 +144,17 @@ A tesztmód különösen hasznos új profilok, másik gép vagy új kijelzőkios
 
 ```bash
 monitor-config                                  # grafikus felület
-monitor-config --apply "Laptop + TV + Soundbar"  # profil alkalmazása ablak nélkül (belső profilnévvel)
-monitor-config --status                         # a jelenlegi profil megjelenített neve (pl. „Laptop mód + Zene”)
+monitor-config film                             # profil alkalmazása ablak nélkül (rövid névvel)
+monitor-config --apply "Laptop + TV + Soundbar"  # ugyanez belső profilnévvel
+monitor-config --list                           # a profilok rövid neve és leírása
+monitor-config --status                         # a jelenlegi profil megjelenített neve (pl. „Laptop mód”)
 monitor-config --version                        # a telepített verziószám
 monitor-config --restart-shell                  # asztal-helyreállítás: csak a plasmashell újraindítása
 monitor-config --settings                       # csak a Beállítások ablak
 monitor-config --dry                            # tesztmód, a parancsok csak naplózódnak
 ```
 
-Az `--apply` a belső profilnevet várja (lásd a Profilok táblázatát). Ismeretlen név esetén kilistázza az elérhetőket és 1-es kóddal lép ki.
+Az `--apply` rövid nevet (`laptop`, `film`/`tv`) vagy belső profilnevet vár (lásd a Profilok táblázatát). Ismeretlen név esetén kilistázza a választható (aktív) profilokat és hibakóddal lép ki; inaktív profil alkalmazásakor az okát írja ki.
 
 ## Plasma widget (Kijelző váltó)
 
@@ -161,7 +163,7 @@ A csomag egy Plasma 6 panel-widgetet (plasmoid) is telepít `Kijelző váltó` n
 Mit tud:
 
 - a jelenlegi profil kijelzése (`monitor-config --status`);
-- profilváltó gombok (Laptop mód / Laptop mód + Zene / Film / sorozat mód) — a gomb a `monitor-config --apply "<belső név>"` parancsot hívja, a váltási logika tehát egy helyen, a programban marad;
+- profilváltó gombok (Laptop mód / Film / sorozat mód; a Zene gomb inaktív, tooltippel) — a gomb a `monitor-config --apply "<belső név>"` parancsot hívja, a váltási logika tehát egy helyen, a programban marad;
 - „Asztal helyreállítása” (`monitor-config --restart-shell`) és „Főablak megnyitása” gomb;
 - fogaskerék ikon a címsorban: a Beállítások ablak (`monitor-config --settings`);
 - állapotsorok: HDMI kimenet (`kscreen-doctor -o`), Soundbar sink állapota (`pactl`, ugyanazokkal a kulcsszavakkal, mint az `audio_switch.py`), eDP panel háttérvilágítása;

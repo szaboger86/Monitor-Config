@@ -7,6 +7,16 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-25 — 0.3.3
+
+- Új rövid profilnév: `tv` (= `film`).
+- Ismeretlen profilnévnél a hibaüzenet csak az aktív profilokat sorolja
+  fel (`laptop, film/tv`), a `--list` rövid nevek szerint csoportosít.
+- README: Profilok táblázat (rövid nevek, inaktív Zene) és CLI-példák
+  frissítve.
+
+
+
 ## 2026-09-25 — 0.3.2
 
 - A kscreen-doctor hibakimenetre írt, de nem hiba jellegű visszajelzései
