@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+from pathlib import Path
+
 APP_NAME = "Display Switcher"
 APP_DISPLAY_NAME = "Kijelző beállítások"
 
@@ -16,3 +18,14 @@ def get_window_title(dry_run: bool = False) -> str:
     if dry_run:
         title += " — DRY RUN"
     return title
+
+
+def is_installed_instance() -> bool:
+    """
+    Igaz, ha ez a folyamat a telepített (.deb-ből származó,
+    /usr/... alá telepített) csomagból fut, hamis, ha dev-forrásból.
+    """
+    try:
+        return str(Path(__file__).resolve()).startswith("/usr/")
+    except Exception:
+        return False

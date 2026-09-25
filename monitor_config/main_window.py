@@ -29,14 +29,11 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QDialog,
-    QDialogButtonBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
-    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
@@ -50,10 +47,10 @@ from .app import (
     parse_kscreen_text,
     run_sequence,
 )
+from .about import AboutDialog
 from .audio_switch import switch_audio_for_profile
 from .autodetect import detect_current_kscreen_setup, detect_saved_kscreen_setup
 from .command_utils import run_cmd
-from .config import LOG_FILE_PATH
 from .kscreen_input import clear_kscreen_input_file, has_usable_kscreen_input
 from .log_utils import log, log_open
 from .notifications import init_notifications, notify
@@ -63,7 +60,7 @@ from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .troubleshoot_window import TroubleshootWindow
-from .version_info import APP_NAME, APP_VERSION, get_window_title
+from .version_info import get_window_title, is_installed_instance
 
 # A GUI-ban megjelenített nevek — ugyanaz a térkép, mint a cli.py-ban.
 DISPLAY_NAMES = {
@@ -87,60 +84,6 @@ PROFILE_ICON_FILES = {
 }
 
 ICONS_DIR = Path(__file__).resolve().parent / "assets" / "icons"
-
-
-def _is_installed_instance() -> bool:
-    """
-    Igaz, ha ez a folyamat a telepített (.deb-ből származó,
-    /usr/... alá telepített) csomagból fut, hamis, ha dev-forrásból.
-    """
-    try:
-        return str(Path(__file__).resolve()).startswith("/usr/")
-    except Exception:
-        return False
-
-
-# --------------------------------------------------------------------------- #
-# Névjegy
-# --------------------------------------------------------------------------- #
-
-class AboutDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"Névjegy – {APP_NAME}")
-        self.setModal(True)
-        self.setMinimumSize(420, 380)
-
-        origin = "telepített (.deb)" if _is_installed_instance() else "fejlesztői forrás"
-
-        text = f"""
-<h2 style="margin-bottom:0">{APP_NAME}</h2>
-<div>Verzió: <b>{APP_VERSION}</b></div>
-<div>Futási hely: <b>{origin}</b></div>
-<p><b>Lenovo-LOQ</b> laptop-hoz tartozik</p>
-<hr/>
-<p>Gyors kijelző-profil váltó KDE Wayland/X11 környezethez.</p>
-
-<ul>
-  <li>KDE X11/Wayland: <code>kscreen-doctor</code> (ID-alapú)</li>
-  <li>Értesítés: libnotify/KNotification</li>
-  <li>Automatikus felismerés</li>
-  <li>Napló: <code>{LOG_FILE_PATH}</code></li>
-</ul>
-<small>&copy; 2026. szeptember – saját használatra</small>
-"""
-        view = QTextBrowser(self)
-        view.setOpenExternalLinks(True)
-        view.setHtml(text)
-        view.setFrameShape(QFrame.Shape.NoFrame)
-
-        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
-        btns.button(QDialogButtonBox.StandardButton.Close).setText("Bezárás")
-        btns.rejected.connect(self.reject)
-
-        lay = QVBoxLayout(self)
-        lay.addWidget(view)
-        lay.addWidget(btns)
 
 
 # --------------------------------------------------------------------------- #
@@ -271,12 +214,12 @@ class MainWindow(QWidget):
         title_lbl.setObjectName("windowTitle")
 
         self.origin_tag = QLabel(
-            "telepített" if _is_installed_instance() else "fejlesztői"
+            "telepített" if is_installed_instance() else "fejlesztői"
         )
         self.origin_tag.setObjectName("originTag")
         self.origin_tag.setToolTip(
             "Ez a példány a "
-            + ("telepített (.deb) csomagból" if _is_installed_instance() else "fejlesztői forrásból")
+            + ("telepített (.deb) csomagból" if is_installed_instance() else "fejlesztői forrásból")
             + " fut."
         )
 

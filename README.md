@@ -256,7 +256,8 @@ Monitor-Config/
 │   ├── main_window.py          # grafikus felület (PySide6)
 │   ├── cli.py                  # ablak nélküli --apply / --status / --version / --restart-shell
 │   ├── troubleshoot_window.py  # hibaelhárító ablak
-│   ├── settings_window.py      # Beállítások ablak (QMainWindow)
+│   ├── about.py                # Névjegy ablak (a szövege is itt van)
+│   ├── settings_window.py      # Beállítások ablak (bal: menüpontok, jobb: oldalak)
 │   ├── settings.py             # felhasználói beállítások (settings.json)
 │   ├── setup_dialog.py         # első kijelzőfelvétel párbeszédablak
 │   ├── audio_switch.py         # hangkimenet-váltás (pactl)
