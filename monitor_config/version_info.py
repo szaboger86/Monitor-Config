@@ -21,7 +21,7 @@ IS_PREVIEW = os.environ.get("MONITOR_CONFIG_PREVIEW") == "1"
 def get_window_title(dry_run: bool = False) -> str:
     title = APP_DISPLAY_NAME
     if IS_PREVIEW:
-        title += " — PREVIEW"
+        title += " — Előzetes"
     if dry_run:
         title += " — DRY RUN"
     return title

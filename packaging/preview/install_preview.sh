@@ -64,7 +64,7 @@ write_desktop_entry() {
     cat > "$1" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Monitor Config (Preview)
+Name=Monitor Config (Előzetes)
 GenericName=Kijelző beállítások – teszt
 Comment=Monitor Config $VERSION tesztváltozat ($REF @ $COMMIT)
 Exec=$BIN
