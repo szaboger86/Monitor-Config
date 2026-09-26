@@ -9,6 +9,21 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 ## 2026-09-26 — 1.3.0 (ThinkPad)
 
+### APT-szoftverforrás eltávolítva a csomagból
+
+**Ok:** A ThinkPad `.deb` a LOQ gép APT-tárolóját regisztrálta
+(`/etc/apt/sources.list.d/monitor-config-loq.sources`, suite
+`lenovo-loq`, + keyring). Ebből ugyanaz a `monitor-config` csomagnév
+érkezik — `apt install monitor-config` (fájl nélkül) a LOQ-verziót
+telepítené, és ha a LOQ-tárolóba magasabb verziószám kerül, egy
+`apt upgrade` a ThinkPad-verziót LOQ-ra cserélné.
+
+**Javítás:** A sources-fájl, a keyring, a `conffiles` (csak ez volt
+benne) és a hozzá tartozó lintian-kivétel kikerült; a README APT-szakasza
+is. A régi, már telepített sources-fájl conffile volt, ezért a
+`apt remove` meghagyná: egyszer `apt purge monitor-config` kell (vagy a
+fájl kézi törlése).
+
 ### Hiba: a „Hang → Soundbar” gomb egy üres HDMI-portra küldte az mpv hangját
 
 **Tünet:** A Hibaelhárítás „Hang → Soundbar” gombja után az mpv néma

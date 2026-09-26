@@ -46,8 +46,7 @@ kisebb felbontású külső = Soundbar) ismeri fel élőben, minden alkalommal.
 - biztonságos hibakezelés hiányzó vagy ismeretlen kijelzőkiosztás esetén;
 - naplózás hibakereséshez;
 - biztonságos tesztmód a kijelzők tényleges átállítása nélkül;
-- Debian-csomagból telepíthető alkalmazás, Plasma panel-widgettel (Kijelző váltó);
-- APT-szoftverforrásból frissíthető telepítés.
+- Debian-csomagból telepíthető alkalmazás, Plasma panel-widgettel (Kijelző váltó).
 
 ## Biztonságos működés
 
@@ -247,18 +246,6 @@ monitor-config
 ```
 
 A grafikus alkalmazás az alkalmazásmenüből is elérhető.
-
-## APT-szoftverforrás
-
-A telepített csomag tartalmazhatja a Monitor-config APT-szoftverforrásának beállítását is.
-
-A forrás ellenőrzése:
-
-```bash
-sudo apt update
-```
-
-Ha a szoftverforrás helyesen van telepítve, az `apt update` kimenetében megjelenik a Monitor-config tárolója és az aktuális kiadási csatorna.
 
 ## Függőségek
 
