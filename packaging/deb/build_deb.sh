@@ -26,6 +26,8 @@ cp packaging/deb/postinst "$BUILD_DIR/DEBIAN/postinst"
 cp packaging/deb/prerm "$BUILD_DIR/DEBIAN/prerm"
 cp packaging/deb/conffiles "$BUILD_DIR/DEBIAN/conffiles"
 cp -a packaging/deb/root/. "$BUILD_DIR/"
+# A plasmoid verziója is a version_info.APP_VERSION-ból töltődik, mint a control-é.
+sed -i "s/@VERSION@/${VERSION}/" "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/metadata.json"
 
 # Programfájlok csomagolása
 mkdir -p "$BUILD_DIR/usr/share/monitor-config"
@@ -75,9 +77,12 @@ chmod 644 "$BUILD_DIR/usr/share/applications/monitor-config.desktop"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/metadata.json"
 chmod 644 "$BUILD_DIR/usr/share/plasma/plasmoids/org.szaboger.kijelzovalto/contents/ui/main.qml"
 
-dpkg-deb --root-owner-group --build "$BUILD_DIR" "$OUTPUT_DIR/${PACKAGE_NAME}_ThinkPad.deb"
+# Kimeneti fájlnév: eszköz (ág) + verzió, pl. monitor-config-ThinkPad-1.3.0.deb
+DEB_FILE="$OUTPUT_DIR/${PACKAGE_NAME}-ThinkPad-${VERSION}.deb"
+
+dpkg-deb --root-owner-group --build "$BUILD_DIR" "$DEB_FILE"
 rm -rf build
 
 echo
 echo "Elkészült:"
-echo "$OUTPUT_DIR/${PACKAGE_NAME}_ThinkPad.deb"
+echo "$DEB_FILE"

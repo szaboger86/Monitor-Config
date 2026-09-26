@@ -6,6 +6,26 @@ import time
 from .config import DRY_RUN, LOG_FILE_PATH
 
 
+
+# Ha True, a terminálba csak a lényeges sorok kerülnek ki.
+# A naplófájlba ettől függetlenül MINDEN beleíródik.
+QUIET_TERMINAL = False
+
+# Ezekkel kezdődő sorok csak a naplóba mennek, a terminálba nem
+# (futtatott parancs, nyers kimenet, kilépőkód, a kscreen-doctor hibakimenetre
+# írt, de nem hiba jellegű visszajelzései). A valódi hibakimenet (STDERR_RAW)
+# továbbra is látszik.
+_NOISY_PREFIXES = ("$ ", "STDOUT_RAW:", "STDERR_INFO:", "RC=")
+
+
+def set_quiet_terminal(quiet: bool):
+    global QUIET_TERMINAL
+    QUIET_TERMINAL = quiet
+
+
+
+
+
 def _rotate_log_if_big(path: str, max_bytes: int = 2_000_000):
     try:
         if os.path.exists(path) and os.path.getsize(path) > max_bytes:
@@ -45,7 +65,9 @@ def log(f, *args):
         formatted_line = f"[{_ts()}] {line}"
 
         f.write(formatted_line + "\n")
-        print(formatted_line, flush=True)
+
+        if not (QUIET_TERMINAL and line.startswith(_NOISY_PREFIXES)):
+            print(formatted_line, flush=True)
 
     except Exception:
         pass

@@ -5,8 +5,8 @@ Kijelző beállítások — főablak (PySide6).
 A tényleges profilváltás-logika a `.app` modulban van (Qt-független) —
 ez a fájl csak a megjelenítést és a felhasználói interakciót kezeli.
 
-Layout (2026-09-11 véglegesített terv):
-  1. Címsor: "Kijelző beállítások" (+ halvány telepített/dev jelző)
+Layout (2026-09-11 véglegesített terv, ThinkPad ágról átemelve):
+  1. Címsor: "Kijelző beállítások" (+ halvány telepített/dev jelző, Beállítások, Névjegy)
   2. Státuszsor: jelenlegi KScreen állapot, mindig látható
   3. Két másodlagos gomb: Automatikus felismerés / Kijelzők újrafelvétele
   4. Három nagy profil-csempe egymás mellett
@@ -31,14 +31,11 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QDialog,
-    QDialogButtonBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
-    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
@@ -52,33 +49,33 @@ from .app import (
     parse_kscreen_text,
     run_sequence,
 )
+from .about import AboutDialog
+from .audio_switch import switch_audio_for_profile
 from .autodetect import detect_current_kscreen_setup, detect_saved_kscreen_setup
 from .command_utils import run_cmd
-from .config import LOG_FILE_PATH
 from .kscreen_input import clear_kscreen_input_file, has_usable_kscreen_input
 from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
-from .profiles import PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR
+from .profiles import INACTIVE_PROFILES, KSCREEN_PROFILES, PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR, is_profile_active
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
+from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .troubleshoot_window import TroubleshootWindow
-from .version_info import APP_NAME, APP_VERSION, get_window_title
+from .version_info import get_window_title, is_installed_instance
 
 # A GUI-ban megjelenített nevek — ugyanaz a térkép, mint a cli.py-ban.
 DISPLAY_NAMES = {
     PROFILE_LAPTOP: "Laptop mód",
     PROFILE_LAPTOP_SOUNDBAR: "Laptop mód + Zene",
-    PROFILE_ALL: "Film / Sorozat mód",
+    PROFILE_ALL: "Film / sorozat mód",
 }
 
-# Audio-route jelzés a státuszsorban — csak Film / Sorozat módban jelenik
-# meg, és csak akkor, ha épp fut mpv-lejátszás. Az mpv IPC socketjén (ugyanaz
-# a /tmp/mpvsocket, amit az audio-routing.sh is használ) élőben lekérdezzük
-# az aktuális "audio-device" property-t, és aszerint írjuk ki, hogy a hang
-# jelenleg a TV-n vagy natívan a Soundbaron (USB-C) megy — ugyanazok az
-# eszköznevek, mint az audio-routing.sh "tv"/"bar" ágában.
-# Csak azokban a pillanatokban frissül (indításkor, profilváltáskor) — nem
-# figyeli élőben, ha közben mást választanak a Hibaelhárítás ablakban.
+# Audio-route jelzés a státuszsorban (ThinkPad) — csak Film / sorozat módban
+# jelenik meg, és csak akkor, ha épp fut mpv-lejátszás. Az mpv IPC socketjén
+# (ugyanaz a /tmp/mpvsocket, amit az audio-routing.sh is használ) élőben
+# lekérdezzük az aktuális "audio-device" property-t, és aszerint írjuk ki,
+# hogy a hang jelenleg a TV-n vagy natívan a Soundbaron (USB-C) megy.
 MPV_AUDIO_DEVICE_LABELS = {
     "alsa/hdmi:CARD=Generic,DEV=1": "\nmpv lejátszás a TV-n keresztül",
     "alsa/hdmi:CARD=Generic,DEV=2": "\nmpv lejátszás natívan, USB-C-n a Soundbarra",
@@ -130,12 +127,12 @@ def _audio_route_suffix(profile_name: str) -> str:
 
 # Megjegyzés / Felirat a kártyákon
 PROFILE_SUBTITLES = {
-    PROFILE_LAPTOP: "Csak a beépített kijelző",
-    PROFILE_LAPTOP_SOUNDBAR: "Beépített kijelző + Harman Kardon Soundbar",
-    PROFILE_ALL: "Beépített kijelző + TV + Harman Kardon Soundbar",
+    PROFILE_LAPTOP: "Beépített kijelző (+ Soundbar készenlétben)",
+    PROFILE_LAPTOP_SOUNDBAR: "Beépített kijelző + Soundbar",
+    PROFILE_ALL: "Beépített kijelző + TV + Soundbar",
 }
 
-# Melyik csempéhez melyik SVG-ikon tartozik (monitor_config/assets/icons/ alatt).
+# Melyik csempéhez melyik ikon tartozik (monitor_config/assets/icons/ alatt).
 PROFILE_ICON_FILES = {
     PROFILE_LAPTOP: "laptop_mode.png",
     PROFILE_LAPTOP_SOUNDBAR: ["laptop_mode.png", "soundbar.png"],
@@ -145,62 +142,8 @@ PROFILE_ICON_FILES = {
 ICONS_DIR = Path(__file__).resolve().parent / "assets" / "icons"
 
 
-def _is_installed_instance() -> bool:
-    """
-    Igaz, ha ez a folyamat a telepített (.deb-ből származó,
-    /usr/... alá telepített) csomagból fut, hamis, ha dev-forrásból.
-    """
-    try:
-        return str(Path(__file__).resolve()).startswith("/usr/")
-    except Exception:
-        return False
-
-
 # --------------------------------------------------------------------------- #
-# Névjegy
-# --------------------------------------------------------------------------- #
-
-class AboutDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"Névjegy – {APP_NAME}")
-        self.setModal(True)
-        self.setMinimumSize(420, 380)
-
-        origin = "telepített (.deb)" if _is_installed_instance() else "fejlesztői forrás"
-
-        text = f"""
-<h2 style="margin-bottom:0">{APP_NAME}</h2>
-<div>Verzió: <b>{APP_VERSION}</b></div>
-<div>Futási hely: <b>{origin}</b></div>
-<p><b>Lenovo-ThinkPad</b> laptop-hoz tartozik</p>
-<hr/>
-<p>Gyors kijelző-profil váltó KDE Wayland/X11 környezethez.</p>
-
-<ul>
-  <li>KDE X11/Wayland: <code>kscreen-doctor</code> (ID-alapú)</li>
-  <li>Értesítés: libnotify/KNotification</li>
-  <li>Automatikus felismerés</li>
-  <li>Napló: <code>{LOG_FILE_PATH}</code></li>
-</ul>
-<small>&copy; 2026. szeptember – saját használatra</small>
-"""
-        view = QTextBrowser(self)
-        view.setOpenExternalLinks(True)
-        view.setHtml(text)
-        view.setFrameShape(QFrame.Shape.NoFrame)
-
-        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
-        btns.button(QDialogButtonBox.StandardButton.Close).setText("Bezárás")
-        btns.rejected.connect(self.reject)
-
-        lay = QVBoxLayout(self)
-        lay.addWidget(view)
-        lay.addWidget(btns)
-
-
-# --------------------------------------------------------------------------- #
-# Profil-ikon (SVG-fájlból betöltve)
+# Profil-ikon (kép-fájlból betöltve)
 # --------------------------------------------------------------------------- #
 
 class ProfileGlyph(QWidget):
@@ -308,6 +251,7 @@ class MainWindow(QWidget):
         super().__init__()
         self.log_file = log_open()
         self.troubleshoot_window: TroubleshootWindow | None = None
+        self.settings_window: SettingsWindow | None = None
 
         self.setWindowTitle(get_window_title(DRY_RUN))
         self.setWindowIcon(QIcon.fromTheme("video-display"))
@@ -326,12 +270,12 @@ class MainWindow(QWidget):
         title_lbl.setObjectName("windowTitle")
 
         self.origin_tag = QLabel(
-            "telepített" if _is_installed_instance() else "fejlesztői"
+            "telepített" if is_installed_instance() else "fejlesztői"
         )
         self.origin_tag.setObjectName("originTag")
         self.origin_tag.setToolTip(
             "Ez a példány a "
-            + ("telepített (.deb) csomagból" if _is_installed_instance() else "fejlesztői forrásból")
+            + ("telepített (.deb) csomagból" if is_installed_instance() else "fejlesztői forrásból")
             + " fut."
         )
 
@@ -345,8 +289,18 @@ class MainWindow(QWidget):
             help_btn.setText("ℹ")
         help_btn.clicked.connect(self.show_about)
 
+        settings_btn = QPushButton()
+        settings_btn.setFlat(True)
+        settings_btn.setToolTip("Beállítások")
+        ico = QIcon.fromTheme("configure")
+        if ico.isNull():
+            ico = QIcon(str(ICONS_DIR / "settings.svg"))
+        settings_btn.setIcon(ico)
+        settings_btn.clicked.connect(self.open_settings)
+
         titlebar.addWidget(title_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(self.origin_tag, 0, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(help_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(titlebar)
 
@@ -382,6 +336,10 @@ class MainWindow(QWidget):
         for profile_name in (PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR, PROFILE_ALL):
             tile = ProfileTile(profile_name)
             tile.on_click = lambda p=profile_name: self.apply_profile(p)
+            if not is_profile_active(profile_name):
+                tile.setEnabled(False)
+                tile.setToolTip(INACTIVE_PROFILES[profile_name])
+                tile.setCursor(Qt.CursorShape.ArrowCursor)
             tiles_row.addWidget(tile)
             self.tiles[profile_name] = tile
         root.addLayout(tiles_row)
@@ -438,10 +396,10 @@ class MainWindow(QWidget):
 
     def reload(self):
         """
-        Státuszsor frissítése a pillanatnyi, engedélyezett KScreen- (és
-        audio-route-) állapotból. Élőben kerül lekérdezésre, nem függ a
-        mentett fájltól — indításkor, illetve külső hívásra is használható
-        (pl. a Hibaelhárítás ablak audio-route gombjai után).
+        Státuszsor frissítése a pillanatnyi KScreen- (és audio-route-)
+        állapotból. Élőben kerül lekérdezésre, nem függ a mentett fájltól —
+        indításkor, illetve külső hívásra is használható (pl. a Hibaelhárítás
+        ablak audio-route gombjai után).
         """
         try:
             log(self.log_file, "[DETECT] aktuális profil forrása: élő KScreen állapot")
@@ -497,19 +455,28 @@ class MainWindow(QWidget):
                 return
 
             log(self.log_file, f"[APPLY] profile={name}, DRY_RUN={DRY_RUN}, backend=kscreen-doctor")
-            command = build_kscreen_command(name, self.log_file)
-            log(self.log_file, f"[APPLY] generated={command}")
-            ok, msg = run_sequence([command], self.log_file)
+            reset_command, command = build_kscreen_command(name, self.log_file)
+            log(self.log_file, f"[APPLY] reset={reset_command}, generated={command}")
 
-            if ok and DRY_RUN:
-                log(self.log_file, "[DRY] would restart plasmashell (profilváltás után)")
-            elif ok:
-                log(self.log_file, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
-                restart_plasmashell_detached(self.log_file)
+            cmds = []
+            if reset_command:
+                # Külső kimenetek "beragadt" (kép/hang nélküli) linkjének
+                # kényszerített újra-linkelése: le, rövid várakozás, majd fel.
+                cmds.extend([reset_command, "sleep 1.5"])
+            cmds.append(command)
 
-                self.sb_msg.setText(
-                    f"Aktuális állapot: {display_name}{_audio_route_suffix(name)}"
-                )
+            ok, msg = run_sequence(cmds, self.log_file)
+
+            if ok:
+                switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}), self.log_file)
+
+                if get_setting(RESTART_PLASMASHELL_AFTER_APPLY):
+                    log(self.log_file, "[PLASMA] újraindítás profilváltás után (asztal-konténer hiba elkerülése)")
+                    restart_plasmashell_detached(self.log_file)
+                else:
+                    log(self.log_file, "[PLASMA] újraindítás profilváltás után kikapcsolva (Beállítások)")
+
+                self.sb_msg.setText(f"Aktuális állapot: {display_name}{_audio_route_suffix(name)}")
                 self._highlight_active_tile(name)
                 notify("Kijelző beállítva", "Profil alkalmazva (KScreen).", "normal", 4000, self.log_file)
             else:
@@ -594,6 +561,13 @@ class MainWindow(QWidget):
             self.b_restart_shell.setEnabled(True)
             self.reload()
 
+    def open_settings(self):
+        if self.settings_window is None:
+            self.settings_window = SettingsWindow(self.log_file, parent=self)
+        self.settings_window.show()
+        self.settings_window.raise_()
+        self.settings_window.activateWindow()
+
     def open_troubleshoot(self):
         if self.troubleshoot_window is None:
             self.troubleshoot_window = TroubleshootWindow(self.log_file, parent=self)
@@ -631,7 +605,7 @@ class MainWindow(QWidget):
                 )
 
             for tile in self.tiles.values():
-                tile.setEnabled(can_apply)
+                tile.setEnabled(can_apply and is_profile_active(tile.profile_name))
             self.b_auto.setEnabled(can_apply)
             self.b_relearn.setEnabled(True)
 
@@ -645,7 +619,7 @@ class MainWindow(QWidget):
 
     def _set_buttons_enabled(self, enabled: bool):
         for tile in self.tiles.values():
-            tile.setEnabled(enabled)
+            tile.setEnabled(enabled and is_profile_active(tile.profile_name))
         self.b_auto.setEnabled(enabled)
         self.b_relearn.setEnabled(True)
 
@@ -693,6 +667,8 @@ QFrame#tile {
     background: #ffffff; border: 1.5px solid #d7dbe0; border-radius: 12px;
 }
 QFrame#tile:hover { border-color: #aebbcc; }
+QFrame#tile:disabled { background: #f3f4f6; border-color: #e5e7eb; }
+QFrame#tile:disabled QLabel#tileTitle, QFrame#tile:disabled QLabel#tileSub { color: #9ca3af; }
 QFrame#tile[active="true"] { border-color: #2563eb; background: #e8f0fe; }
 
 /* A csempén belüli minden gyerek widget hátterét átlátszóra állítjuk,

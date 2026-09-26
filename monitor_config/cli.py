@@ -7,18 +7,21 @@ csak QWidget/QApplication nélkül — így külső eszközök (pl. a Kijelző-v
 plasmoid) is meg tudják hívni ablak megnyitása nélkül.
 """
 
+import os
 import sys
 
 from .app import build_kscreen_command, has_kscreen_doctor, run_sequence
+from .audio_switch import switch_audio_for_profile
 from .autodetect import detect_current_kscreen_setup
 from .command_utils import run_cmd
-from .config import DRY_RUN
+from .config import DRY_RUN, LOG_FILE_PATH
 from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
 from .profiles import KSCREEN_PROFILES
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 
-# Ugyanaz a megjelenítendő névtérkép, mint a GUI állapotsorában (app.py).
+# Ugyanaz a megjelenítendő névtérkép, mint a GUI állapotsorában (main_window.py).
 DISPLAY_NAMES = {
     "Laptop (csak)": "Laptop mód",
     "Laptop + Soundbar": "Laptop mód + Zene",
@@ -50,11 +53,6 @@ def print_version() -> int:
     return 0
 
 
-def _restart_plasmashell_detached(logf) -> None:
-    """Vékony átirányítás a közös plasma_utils modulra (visszafelé kompatibilitás)."""
-    restart_plasmashell_detached(logf)
-
-
 def restart_shell_headless() -> int:
     """
     Önálló asztal-helyreállítás: csak a plasmashell újraindítása, profilváltás
@@ -65,7 +63,7 @@ def restart_shell_headless() -> int:
     logf = log_open()
     try:
         log(logf, "[PLASMA] kézi asztal-helyreállítás kérve")
-        _restart_plasmashell_detached(logf)
+        restart_plasmashell_detached(logf)
         print("OK")
         return 0
     finally:
@@ -89,27 +87,36 @@ def apply_profile_headless(name: str) -> int:
             return 1
 
         try:
-            command = build_kscreen_command(name, logf)
+            reset_command, command = build_kscreen_command(name, logf)
         except Exception as e:
             log(logf, "[CLI] build_kscreen_command EXC:", repr(e))
             notify("Kijelző hiba", str(e), "critical", 8000, logf)
             print(str(e), file=sys.stderr)
             return 1
 
-        log(logf, f"[CLI] generated={command}")
+        log(logf, f"[CLI] reset={reset_command}, generated={command}")
 
-        ok, msg = run_sequence([command], logf)
+        cmds = []
+        if reset_command:
+            cmds.extend([reset_command, "sleep 1.5"])
+        cmds.append(command)
+
+        ok, msg = run_sequence(cmds, logf)
 
         if not ok:
             notify("Kijelző hiba", msg or "Ismeretlen hiba", "critical", 8000, logf)
             print(msg, file=sys.stderr)
             return 1
 
-        if DRY_RUN:
+        switch_audio_for_profile(KSCREEN_PROFILES.get(name, {}), logf)
+
+        if not get_setting(RESTART_PLASMASHELL_AFTER_APPLY):
+            log(logf, "[PLASMA] újraindítás profilváltás után kikapcsolva (Beállítások)")
+        elif DRY_RUN:
             log(logf, "[DRY] would restart plasmashell (profilváltás után)")
         else:
-            log(logf, "[PLASMA] újraindítás minden profilváltás után (asztal-konténer hiba elkerülése)")
-            _restart_plasmashell_detached(logf)
+            log(logf, "[PLASMA] újraindítás profilváltás után (asztal-konténer hiba elkerülése)")
+            restart_plasmashell_detached(logf)
 
         notify("Kijelző beállítva", "Profil alkalmazva (KScreen).", "normal", 4000, logf)
         print("OK")
@@ -117,3 +124,52 @@ def apply_profile_headless(name: str) -> int:
     finally:
         log(logf, "[CLI] apply_profile_headless done")
         logf.close()
+
+
+
+def print_log_tail(lines: int = 40) -> int:
+    """A napló helyét és utolsó sorait írja ki a terminálba."""
+    print(f"Napló helye: {LOG_FILE_PATH}")
+
+    if not os.path.exists(LOG_FILE_PATH):
+        print("A napló még üres (a program még nem írt bele).")
+        return 0
+
+    with open(LOG_FILE_PATH, encoding="utf-8", errors="replace") as f:
+        tail = f.readlines()[-lines:]
+
+    print(f"--- utolsó {len(tail)} sor ---")
+    print("".join(tail).rstrip())
+    return 0
+
+
+# Ugyanazok a parancsok, mint a Hibaelhárítás ablak "Diagnosztika" gombjánál.
+DIAGNOSTIC_COMMANDS = [
+    ("Munkamenet típusa", "echo $XDG_SESSION_TYPE"),
+    ("Kijelzők (KScreen)", "kscreen-doctor -o"),
+    ("Hang (PipeWire)", "wpctl status"),
+    ("Hangkimenetek", "pactl list short sinks"),
+]
+
+
+def run_diagnostics_cli() -> int:
+    """Lefuttatja a diagnosztikai parancsokat és kiírja az eredményüket."""
+    from .version_info import APP_VERSION
+
+    print(f"=== monitor-config {APP_VERSION} – diagnosztika ===")
+    failed = 0
+
+    for title, cmd in DIAGNOSTIC_COMMANDS:
+        print(f"\n### {title}\n$ {cmd}")
+        rc, out, err = run_cmd(cmd)
+
+        if out.strip():
+            print(out.rstrip())
+        if err.strip():
+            print(err.rstrip(), file=sys.stderr)
+        if rc != 0:
+            print(f"(HIBA, kilépőkód: {rc})")
+            failed += 1
+
+    print(f"\n=== Kész – {len(DIAGNOSTIC_COMMANDS) - failed}/{len(DIAGNOSTIC_COMMANDS)} parancs sikeres ===")
+    return 0 if failed == 0 else 1

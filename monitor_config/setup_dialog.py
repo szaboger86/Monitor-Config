@@ -60,7 +60,3 @@ egyszerűen frissítsd újra ezt a fájlt az aktuális
         lay = QVBoxLayout(self)
         lay.addWidget(view)
         lay.addWidget(btns)
-
-
-# Átmeneti kompatibilitás a még régi osztálynevet importáló app.py verziókhoz.
-XrandrFirstRunDialog = KScreenFirstRunDialog

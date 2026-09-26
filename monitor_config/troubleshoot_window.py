@@ -9,6 +9,8 @@ ide íródik ki, nem egy külön Konsole ablakba.
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -23,15 +25,22 @@ from PySide6.QtWidgets import (
 )
 
 from .command_utils import run_cmd, strip_ansi
+from .config import STATE_DIR
+from .continuous_monitor import (
+    is_monitor_running,
+    start_continuous_monitor,
+    stop_continuous_monitor,
+)
 from .log_utils import log
 
+# ThinkPad-specifikus: az mpv futó lejátszásának hangkimenetét váltja
+# (TV SPDIF-en át / Soundbar USB-C-n közvetlenül) az mpv IPC socketjén.
 AUDIO_ROUTING_SCRIPT = Path(__file__).resolve().parent.parent / "audio-routing.sh"
 
 AUDIO_ROUTE_LABELS = {
     "tv": "Hang → TV",
     "bar": "Hang → Soundbar",
 }
-
 
 def _escape_html(text: str) -> str:
     return (
@@ -80,7 +89,7 @@ class TroubleshootWindow(QWidget):
         actions_row.addWidget(self.b_clear)
         root.addLayout(actions_row)
 
-        # -- Audio-route gombok sora ----------------------------------------- #
+        # -- Audio-route gombok sora (ThinkPad) ------------------------------ #
         audio_row = QHBoxLayout()
         audio_row.setSpacing(10)
 
@@ -104,6 +113,32 @@ class TroubleshootWindow(QWidget):
         audio_row.addWidget(self.b_audio_bar)
         audio_row.addStretch(1)
         root.addLayout(audio_row)
+
+        # -- Napló sor -------------------------------------------------------- #
+        log_row = QHBoxLayout()
+        log_row.setSpacing(10)
+
+        self.b_monitor = QPushButton()
+        self.b_monitor.setObjectName("secondaryButton")
+        self.b_monitor.setCheckable(True)
+        self.b_monitor.setToolTip(
+            "Néhány másodpercenként rögzíti a kijelző- és GPU-állapotot egy "
+            "tartós naplóba — a GUI-tól függetlenül, akár fagyás közben is "
+            "tovább fut, egészen a gép leállásáig."
+        )
+        self.b_monitor.clicked.connect(self.toggle_continuous_monitor)
+
+        self.b_open_log = QPushButton("Napló megnyitása")
+        self.b_open_log.setObjectName("secondaryButton")
+        self.b_open_log.setToolTip(f"Naplók mappája: {STATE_DIR}")
+        self.b_open_log.clicked.connect(self.open_log_folder)
+
+        log_row.addWidget(self.b_monitor)
+        log_row.addWidget(self.b_open_log)
+        log_row.addStretch(1)
+        root.addLayout(log_row)
+
+        self._refresh_monitor_button()
 
         # -- Beágyazott kimeneti terület ------------------------------------ #
         self.output = QTextEdit()
@@ -253,6 +288,48 @@ class TroubleshootWindow(QWidget):
         self.b_autofix.setEnabled(enabled)
         self.b_audio_tv.setEnabled(enabled)
         self.b_audio_bar.setEnabled(enabled)
+
+    # ----------------------------------------------------------------- #
+    # Folyamatos diagnosztika / napló
+    # ----------------------------------------------------------------- #
+
+    def _refresh_monitor_button(self):
+        running = is_monitor_running()
+        self.b_monitor.setChecked(running)
+        self.b_monitor.setText(
+            "Folyamatos diagnosztika: BE" if running else "Folyamatos diagnosztika: KI"
+        )
+
+    def toggle_continuous_monitor(self):
+        # A gomb kattintás-checked állapota már a tényleges szándékot mutatja —
+        # nem az is_monitor_running()-ból deriváljuk itt, mert a most indított
+        # háttérfolyamat PID-fájlja még nem biztos, hogy megíródott (verseny-
+        # helyzet lenne). Az induláskori állapotot _refresh_monitor_button()
+        # már helyesen, a tényleges folyamatból olvassa ki.
+        if self.b_monitor.isChecked():
+            start_continuous_monitor(self.log_file)
+            self.b_monitor.setText("Folyamatos diagnosztika: BE")
+            self._append_section("Folyamatos diagnosztika elindítva (háttérben, a GUI-tól függetlenül).")
+        else:
+            stop_continuous_monitor(self.log_file)
+            self.b_monitor.setText("Folyamatos diagnosztika: KI")
+            self._append_section("Folyamatos diagnosztika leállítva.")
+
+    def open_log_folder(self):
+        xdg_open = shutil.which("xdg-open")
+        if not xdg_open:
+            self._append_section(f"A naplók mappája: {STATE_DIR} (xdg-open nem található).")
+            return
+        try:
+            subprocess.Popen(
+                [xdg_open, str(STATE_DIR)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as e:
+            log(self.log_file, f"[MONITOR] napló mappa megnyitása sikertelen: {e}")
+            self._append_section(f"Nem sikerült megnyitni: {STATE_DIR}")
 
 
 QSS = """

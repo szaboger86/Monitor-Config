@@ -7,6 +7,166 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-26 — 1.3.0 (ThinkPad)
+
+### LOQ-ág fejlesztéseinek átvezetése a ThinkPad ágra
+
+A Lenovo-LOQ-dev ág (0.3.3) teljes fejlesztése beolvasztva, a
+ThinkPad-specifikus részek megtartásával:
+
+- **Átvéve a LOQ-ról:** argparse-alapú CLI (`--status`, `--list`,
+  `--diagnose`, `--log`, `--dry`, `--verbose`, rövid profilnevek:
+  `laptop` / `film` / `tv`), Beállítások ablak (kikapcsolható
+  plasmashell-újraindítás), külön Névjegy ablak (`about.py`), tartós
+  naplózás (`~/.local/state/monitor-config/`), folyamatos háttér-
+  diagnosztika, EasyEffects-kompatibilis automatikus hangváltás
+  (`audio_switch.py`), rendbetett plasmoid.
+- **Laptop mód + Zene inaktív, Soundbar mindig bekapcsolva:** a Laptop mód
+  a Soundbar kimenetét is bekapcsolva tartja (a laptopra pozícionálva), a
+  hangkimenethez nem nyúl. Ok ThinkPadon: minden ki-bekapcsolás új
+  HDMI/eARC-kézfogást indít, ami néha csendben elbukik. A Zene mód a
+  kódban megmaradt, de kiszürkítve (GUI, plasmoid, CLI).
+- **Megtartva a ThinkPadről:** Hibaelhárítás „Hang → TV” / „Hang →
+  Soundbar” gombjai (`audio-routing.sh`), mpv audio-route jelzés a
+  státuszsorban, eDP-elsötétítés (`edp-blank`), AppStream metainfo,
+  lintian-javítások, `build_venv.sh`.
+- **ThinkPad-igazítás:** a soundbar-sink keresése prioritásos lett
+  (`harman` / `citation` / `soundbar` előbb, a `hdmi` csak tartalék), mert
+  ThinkPadon a TV is HDMI-n lóg. A `.deb` neve:
+  `monitor-config-ThinkPad-<verzió>.deb`.
+
+## A LOQ ágról átvett bejegyzések
+
+## 2026-09-25 — 0.3.3
+
+- Új rövid profilnév: `tv` (= `film`).
+- Ismeretlen profilnévnél a hibaüzenet csak az aktív profilokat sorolja
+  fel (`laptop, film/tv`), a `--list` rövid nevek szerint csoportosít.
+- README: Profilok táblázat (rövid nevek, inaktív Zene) és CLI-példák
+  frissítve.
+
+
+
+## 2026-09-25 — 0.3.2
+
+- A kscreen-doctor hibakimenetre írt, de nem hiba jellegű visszajelzései
+  („Taddaaa! Found mode”, „Output N set mode”, „Set output position”,
+  „kscreen.qscreen: Screen added”) a naplóba `STDERR_INFO:`-ként kerülnek,
+  a csendes terminálba nem. A valódi hibák (`STDERR_RAW:`) továbbra is
+  látszanak. Ezzel kész a CLI parancskészlet utolsó hátralévő pontja is.
+
+
+
+## 2026-09-25 — 0.3.1
+
+- Plasmoid az új profilokhoz igazítva: a Laptop és Film gombokon leíró
+  tooltip, új „Hangkimenet” sor (Soundbar / Beépített hangszóró — a Laptop
+  mód már nem vált hangot, így látszik, hová megy ténylegesen), a widget
+  tooltipjében „(hangkimenet)” jelzés, metadata leírásból kikerült a Zene mód.
+
+
+
+## 2026-09-25 — 0.3.0
+
+### Hiba: Zene módban a Soundbar nem kapott jelet (beragadt DP-link)
+
+**Tünet:** Zene módra váltás után a Soundbar „nincs jel”-et mutatott, a gép
+szerint viszont minden rendben volt: a profilváltás RC=0, a sink RUNNING, az
+ALSA-eszköz (`hw:0,3`) fut, az ELD érvényes, X szerint a DP-1-0 aktív.
+
+**Ok:** a Soundbar DP-kimenetének ki-bekapcsolása (a profilváltás előtti
+reset is) újra-tréningelteti a linket, ami NVIDIA PRIME mögött néha
+beragad. Szoftveresen nem észlelhető (a `/sys/class/drm/*/enabled` X11 +
+NVIDIA alatt működő állapotban is `disabled`).
+
+**Javítás:** a Laptop mód a Soundbar kimenetét is bekapcsolva tartja (a
+laptopra pozícionálva), a hangkimenethez nem nyúl; a reset csak ugyanannak
+a felállásnak az újraalkalmazásakor fut. A Zene mód így fölösleges lett:
+a kódban megmaradt, de inaktív (`profiles.INACTIVE_PROFILES`). A Soundbar
+készenléte nem jár hotplug-gal, így kikapcsolt bar mellett is működik.
+Ha mégis beragad: ugyanannak a profilnak az újraalkalmazása megoldja.
+
+### Egyéb
+
+- Beállítások ablak: kétpaneles (bal: menüpontok, jobb: oldalak).
+- Névjegy ablak kiszervezve az `about.py`-be.
+- A .deb fájlnév tartalmazza a verziót: `monitor-config-LOQ-<verzió>.deb`.
+
+
+
+## 2026-09-24
+
+### Új: Beállítások ablak, kikapcsolható plasmashell-újraindítás
+
+A profilváltás utáni plasmashell-újraindítás mostantól kikapcsolható. A
+kapcsoló egy új, önálló **Beállítások** ablakba került
+(`settings_window.py`, QMainWindow), nem a főablakba vagy a
+Hibaelhárításba. Megnyitható a főablak címsorának fogaskerék gombjával, a
+widget fogaskerék ikonjával és a `monitor-config --settings` kapcsolóval.
+
+A beállítás a `~/.config/monitor-config/settings.json`-ba mentődik
+(`settings.py`, Qt-független, így a headless `--apply` is olvassa).
+Hiányzó vagy sérült fájl esetén az alapérték (bekapcsolva) érvényes. A
+kézi „Asztal helyreállítása” (`--restart-shell`) a beállítástól
+függetlenül mindig újraindít.
+
+### Hiba: profilváltás után a hang megkerülte az EasyEffects-et
+
+**Tünet:** Profilváltás után a Spotify közvetlenül a Soundbar hardveres
+sinkjén szólt, az `easyeffects_sink` üresjáratba ment (EQ/effektek nélkül).
+
+**Ok:** Az `audio_switch.py` `_move_existing_streams()` függvénye az
+alapértelmezett sink átállítása után MINDEN sink-inputot áthelyezett a
+hardveres sinkre, az EasyEffects sinkjén futókat is. Az EasyEffects
+(„use-default-output-device”) magától is követi az új alapértelmezett
+kimenetet, ezért ezeket nem kell, sőt nem szabad mozgatni.
+
+**Javítás:** az `easyeffects_sink`-en futó streameket a függvény kihagyja,
+csak a közvetlenül hardveres sinken szóló streameket helyezi át.
+Azonnali helyreállítás: `pactl move-sink-input <id> easyeffects_sink`.
+
+### Plasma widget (Kijelző váltó) rendbetétele
+
+**Tünet / állapot:** A widget még a régi fejlesztői útvonalat
+(`~/Projects/Kijelzo/.venv/bin/python main.py`) hívta, így telepített
+csomag mellett a profilgombok és a „Jelenlegi profil” sor nem működtek. A
+HDMI-állapotot `xrandr`-ral kérdezte le (Wayland alatt értelmetlen), a
+Soundbar-sor pedig bármely `RUNNING` sinkre (pl. az Easy Effects sinkre)
+„Aktív”-at írt. A `--status` 5 másodpercenként indított egy Python-folyamatot.
+
+**Javítás (`contents/ui/main.qml`):**
+
+- minden hívás a telepített `/usr/bin/monitor-config`-on megy (`--apply`,
+  `--status`, `--version`, `--restart-shell`); az `onNewData`
+  forrásnév-egyeztetése az új parancsokra igazodik (`--apply ` előtag);
+- HDMI-állapot a `kscreen-doctor -o` kimenetéből (ANSI-színkódok
+  levágásával): Aktív / Csatlakoztatva, kikapcsolva / Lecsatlakoztatva /
+  Nincs HDMI kimenet;
+- Soundbar-állapot csak a soundbar sinkjére, az `audio_switch.py`
+  `SOUNDBAR_KEYWORDS`-ével (`harman`, `soundbar`, `hdmi`) azonosítva,
+  `LC_ALL=C pactl list sinks` alapján (a mezőnevek ne legyenek lokalizálva);
+- profilgombok feliratai a GUI megjelenített neveivel egyeznek (Laptop mód /
+  Laptop mód + Zene / Film / sorozat mód), az `--apply` továbbra is a belső
+  profilnevet kapja;
+- címsor: „Kijelző-profilok”; új gombok: „Asztal helyreállítása” és
+  „Főablak megnyitása” (`setsid -f`, háttérben);
+- verziószám a widget alján (`monitor-config --version`, egyszer induláskor);
+- frissítés: `--status` félpercenként + popup megnyitásakor + profilváltás
+  után; a könnyű állapotsorok csak nyitott popup mellett, 5 mp-enként.
+
+Az `edp-blank.service` kapcsoló megmaradt (a felhasználói szolgáltatás
+létezik és fut).
+
+**Egyéb:** a `metadata.json` leírása profilváltóra frissült, a `Version`
+mezőt a `build_deb.sh` tölti ki a `version_info.APP_VERSION`-ból (mint a
+`control` fájlnál). A GUI `DISPLAY_NAMES`-ében „Film / Sorozat mód” →
+„Film / sorozat mód”, hogy egyezzen a `cli.py`-jal (a `--status` kimenetével).
+
+
+
+
+## A ThinkPad ág korábbi bejegyzései
+
 ## 2026-09-13
 
 ### Hiba: telepített (.deb) csomagban a "Hang → TV" / "Hang → Soundbar" gombok nem működtek

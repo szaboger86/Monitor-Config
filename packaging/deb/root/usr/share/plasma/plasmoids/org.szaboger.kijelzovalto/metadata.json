@@ -5,11 +5,11 @@
             { "Name": "szaboger" }
         ],
         "Category": "System Information",
-        "Description": "Laptop kijelző (eDP) automatikus elsötétítésének be/ki kapcsolása és állapot (eDP / HDMI / Soundbar) megjelenítése",
+        "Description": "Kijelző-profilváltó a monitor-config programhoz (Laptop mód / Film / sorozat mód), állapotkijelzéssel (profil, HDMI, soundbar, eDP-elsötétítés)",
         "Icon": "video-display",
         "Id": "org.szaboger.kijelzovalto",
         "Name": "Kijelző váltó",
-        "Version": "0.1"
+        "Version": "@VERSION@"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-NotificationAreaCategory": "Hardware"

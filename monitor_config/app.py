@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # -*- coding: utf-8 -*-
-#########  2026.09.12 ##########
+#########  2026.09.18 ##########
 
 """
 Kijelző-profilváltás logikája (KScreen/kscreen-doctor alapon).
@@ -30,6 +30,7 @@ from .kscreen_input import (
     parse_kscreen_text,
 )
 from .profiles import (
+    INACTIVE_PROFILES,
     KSCREEN_PROFILES,
     PROFILE_ALL,
     PROFILE_LAPTOP,
@@ -122,9 +123,11 @@ def _classify_saved_outputs():
     return laptop, tv, soundbar, connected
 
 
-def build_kscreen_command(profile_name: str, logf=None) -> str:
+def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str]:
     if profile_name not in KSCREEN_PROFILES:
         raise RuntimeError(f"Ismeretlen profil: {profile_name}")
+    if profile_name in INACTIVE_PROFILES:
+        raise RuntimeError(INACTIVE_PROFILES[profile_name])
 
     rc, live_text, err = run_cmd("kscreen-doctor -o", logf)
     if rc != 0:
@@ -155,7 +158,8 @@ def build_kscreen_command(profile_name: str, logf=None) -> str:
             )
 
     if profile_name == PROFILE_LAPTOP:
-        enabled = [laptop]
+        # A soundbar kimenete (ha van) bekapcsolva marad, lásd profiles.py.
+        enabled = [laptop, soundbar] if soundbar is not None else [laptop]
     elif profile_name == PROFILE_LAPTOP_SOUNDBAR:
         if soundbar is None:
             raise RuntimeError("Nem található külön Soundbar-kimenet.")
@@ -172,6 +176,10 @@ def build_kscreen_command(profile_name: str, logf=None) -> str:
 
     if profile_name == PROFILE_LAPTOP:
         positions = {laptop.name: (0, 0)}
+        if soundbar is not None:
+            # A soundbar (ál-kijelző, csak audio-útvonalhoz kell) a laptopra
+            # pozícionálva, hogy ne legyen mellette láthatatlan asztalterület.
+            positions[soundbar.name] = (0, 0)
     elif profile_name == PROFILE_LAPTOP_SOUNDBAR:
         _, laptop_w, _ = target_modes[laptop.name]
         positions = {
@@ -191,6 +199,27 @@ def build_kscreen_command(profile_name: str, logf=None) -> str:
         }
 
     enabled_names = {output.name for output in enabled}
+
+    # A külső (nem laptop) kimenetek időnként "enabled" állapotban ragadnak
+    # a KScreen/RandR nézetében, miközben a fizikai link (kép/hang) valójában
+    # lefagyott vagy a HDMI-kézfogás nem jött létre (LOQ-on NVIDIA PRIME
+    # mögött, ThinkPadon a Soundbar HDMI/eARC kézfogásánál tapasztalva). Egy egyszerű "enable" ilyenkor nem
+    # kényszerít ki valódi újra-linkelést, mert a cél-állapot a RandR
+    # szemében nem változik. Ezért ezeket a kimeneteket minden alkalmazás
+    # előtt explicit le- majd felkapcsoljuk (lásd apply_profile).
+    #
+    # A reset viszont maga is újra-tréningelteti a linket, ami szintén
+    # beragadhat — ezért csak akkor fut, ha ugyanazt a felállást alkalmazzuk
+    # újra (ez a "javító" újraalkalmazás). Profilok közti váltáskor a már
+    # bekapcsolt kimenetekhez (pl. a mindig aktív soundbarhoz) nem nyúlunk.
+    currently_enabled = {output.name for output in connected if output.enabled}
+    reapply = currently_enabled == {output.name for output in enabled}
+    reset_parts = ["kscreen-doctor"]
+    for output in enabled:
+        if reapply and output.name != laptop.name:
+            reset_parts.append(f"output.{output.output_id}.disable")
+    reset_command = " ".join(reset_parts) if len(reset_parts) > 1 else None
+
     parts = ["kscreen-doctor"]
 
     for output in enabled:
@@ -212,7 +241,8 @@ def build_kscreen_command(profile_name: str, logf=None) -> str:
             continue
         parts.append(f"output.{output.output_id}.disable")
 
-    return " ".join(parts)
+    return reset_command, " ".join(parts)
+
 
 def wl_connected_outputs(f=None):
     """
@@ -232,17 +262,8 @@ def wl_connected_outputs(f=None):
     return connected
 
 
-
-
-
-
-
-
-
 # Wayland segédek
 _MODE_RE = re.compile(r"(\d{3,4}x\d{3,4}@\d+(?:\.\d+)?)")
-
-
 
 
 def is_wayland() -> bool:
@@ -308,118 +329,6 @@ def detect_mode_token_by_res(output_id: str, wanted_res: str, f=None) -> str:
     cands.sort(key=lambda x: (not x[0], x[1]))
     return cands[0][1]
 
-# Wayland profilok
-def wl_apply_laptop_only(logf):
-    log(logf, "wl_apply_laptop_only: building commands…")
-    edp_id = resolve_output_id(EDP_NAME, logf)
-    edp_mode = detect_mode_token_by_res(edp_id, EDP_RES, logf)
-    cmds = [
-        ksd(f"output.{edp_id}.enable",
-            f"output.{edp_id}.mode.{edp_mode}",
-            f"output.{edp_id}.position.{EDP_POS_SOLO[0]},{EDP_POS_SOLO[1]}",
-            f"output.{edp_id}.scale.1",
-            f"output.{edp_id}.primary"),
-    ]
-    for name in (HDMI_NAME, DP2_NAME):
-        try:
-            oid = resolve_output_id(name, logf)
-            cmds.append(ksd(f"output.{oid}.disable"))
-        except Exception:
-            pass
-    return run_sequence(cmds, logf)
-
-def wl_apply_laptop_tv(logf):
-    log(logf, "wl_apply_laptop_tv: building commands…")
-    edp_id  = resolve_output_id(EDP_NAME, logf)
-    hdmi_id = resolve_output_id(HDMI_NAME, logf)
-    if not output_connected(hdmi_id, logf):
-        return False, "A HDMI kijelző nincs csatlakoztatva."
-    edp_mode  = detect_mode_token_by_res(edp_id,  EDP_RES,  logf)
-    hdmi_mode = detect_mode_token_by_res(hdmi_id, HDMI_RES, logf)
-    cmds = [
-        ksd(f"output.{hdmi_id}.enable",
-            f"output.{hdmi_id}.mode.{hdmi_mode}",
-            f"output.{hdmi_id}.position.{HDMI_POS[0]},{HDMI_POS[1]}",
-            f"output.{hdmi_id}.scale.1"),
-        ksd(f"output.{edp_id}.enable",
-            f"output.{edp_id}.mode.{edp_mode}",
-            f"output.{edp_id}.position.{EDP_POS_UNDER[0]},{EDP_POS_UNDER[1]}",
-            f"output.{edp_id}.scale.1",
-            f"output.{edp_id}.primary"),
-    ]
-    try:
-        dp2_id = resolve_output_id(DP2_NAME, logf)
-        cmds.append(ksd(f"output.{dp2_id}.disable"))
-    except Exception:
-        pass
-    return run_sequence(cmds, logf)
-
-def wl_apply_laptop_soundbar(logf):
-    log(logf, "wl_apply_laptop_soundbar: building commands…")
-    edp_id  = resolve_output_id(EDP_NAME, logf)
-    edp_mode = detect_mode_token_by_res(edp_id, EDP_RES, logf)
-    dp2_id = resolve_output_id(DP2_NAME, logf)
-    if not output_connected(dp2_id, logf):
-        return False, "A Soundbar kijelző (DP-2) nincs csatlakoztatva."
-    dp2_mode = detect_mode_token_by_res(dp2_id, "1280x800", logf)
-
-    cmds = []
-    try:
-        hdmi_id = resolve_output_id(HDMI_NAME, logf)
-        cmds.append(ksd(f"output.{hdmi_id}.disable"))
-    except Exception:
-        pass
-
-    cmds.append(
-        ksd(f"output.{edp_id}.enable",
-            f"output.{edp_id}.mode.{edp_mode}",
-            f"output.{edp_id}.position.0,0",
-            f"output.{edp_id}.scale.1",
-            f"output.{edp_id}.primary")
-    )
-    cmds.append(
-        ksd(f"output.{dp2_id}.enable",
-            f"output.{dp2_id}.mode.{dp2_mode}",
-            f"output.{dp2_id}.position.0,0",
-            f"output.{dp2_id}.scale.1.5")
-    )
-    return run_sequence(cmds, logf)
-
-def wl_apply_all(logf):
-    log(logf, "wl_apply_all: building commands…")
-    edp_id  = resolve_output_id(EDP_NAME, logf)
-    hdmi_id = resolve_output_id(HDMI_NAME, logf)
-    if not output_connected(hdmi_id, logf):
-        return False, "A HDMI kijelző nincs csatlakoztatva."
-    edp_mode  = detect_mode_token_by_res(edp_id,  EDP_RES,  logf)
-    hdmi_mode = detect_mode_token_by_res(hdmi_id, HDMI_RES, logf)
-
-    cmds = [
-        ksd(f"output.{hdmi_id}.enable",
-            f"output.{hdmi_id}.mode.{hdmi_mode}",
-            f"output.{hdmi_id}.position.{HDMI_POS[0]},{HDMI_POS[1]}",
-            f"output.{hdmi_id}.scale.1"),
-        ksd(f"output.{edp_id}.enable",
-            f"output.{edp_id}.mode.{edp_mode}",
-            f"output.{edp_id}.position.{EDP_POS_UNDER[0]},{EDP_POS_UNDER[1]}",
-            f"output.{edp_id}.scale.1",
-            f"output.{edp_id}.primary"),
-    ]
-    try:
-        dp2_id = resolve_output_id(DP2_NAME, logf)
-        if output_connected(dp2_id, logf):
-            dp2_mode = detect_mode_token_by_res(dp2_id, "1280x800", logf)
-            cmds.append(
-                ksd(f"output.{dp2_id}.enable",
-                    f"output.{dp2_id}.mode.{dp2_mode}",
-                    f"output.{dp2_id}.position.{EDP_POS_UNDER[0]},{EDP_POS_UNDER[1]}",
-                    f"output.{dp2_id}.scale.1.5")
-            )
-    except Exception as e:
-        log(logf, "DP-2 kezelés kihagyva:", e)
-
-    return run_sequence(cmds, logf)
-
 # A parancssorozatok végrehajtása
 def run_sequence(cmds, logf):
     # DRY mód: csak logolunk
@@ -440,4 +349,3 @@ def run_sequence(cmds, logf):
             return False, (out + err).strip() or f"Hiba (rc={rc})"
 
     return True, "OK"
-
