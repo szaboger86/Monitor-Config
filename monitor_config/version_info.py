@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import os
 from pathlib import Path
 
 APP_NAME = "Display Switcher"
@@ -12,9 +13,15 @@ APP_DISPLAY_NAME = "Kijelző beállítások"
 APP_VERSION = "1.3.0"
 APP_CHANNEL = "thinkpad-local"
 
+# A stabil (.deb) változat mellé telepített preview (packaging/preview/)
+# ezt a környezeti változót állítja be: saját naplómappa + jelzés az ablakcímben.
+IS_PREVIEW = os.environ.get("MONITOR_CONFIG_PREVIEW") == "1"
+
 
 def get_window_title(dry_run: bool = False) -> str:
     title = APP_DISPLAY_NAME
+    if IS_PREVIEW:
+        title += " — PREVIEW"
     if dry_run:
         title += " — DRY RUN"
     return title
