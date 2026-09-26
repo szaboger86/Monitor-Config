@@ -7,6 +7,21 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-26 — 1.4.0 (ThinkPad)
+
+### Új: az eDP-elsötétítés ideje a Beállítások ablakban
+
+- Beállítások → **Laptop kijelző**: a várakozási idő percben (1–60)
+  állítható. A `~/.config/monitor-config/edp-blank.conf` `IDLE_THRESHOLD`
+  sorát írja (a fájl többi sora marad, hiányzó fájl sablonból jön létre),
+  ez továbbra is az egyetlen forrás, amit az `edp-blank.sh` olvas.
+- Ha az `edp-blank.service` fut, mentéskor újraindul, így az új idő
+  azonnal érvényes (a szkript csak induláskor olvassa a conf-ot).
+  A mentés a léptetés után 0,8 mp késleltetéssel történik.
+- Új modul: `monitor_config/edp_blank.py` (Qt-független).
+- Élő teszt (1.3.1): 180 mp tétlenség után a fényerő 64 → 0, egér-
+  mozdulatra azonnal vissza 64-re.
+
 ## 2026-09-26 — 1.3.1 (ThinkPad)
 
 ### Hiba: Film módban a hang egy üres HDMI-portra ment (KDE-átnevezés)

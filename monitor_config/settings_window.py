@@ -10,8 +10,9 @@ A változások azonnal mentődnek (settings.py), külön Mentés gomb nincs.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -23,12 +24,14 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from .config import LOG_FILE_PATH
+from .edp_blank import EDP_BLANK_CONF, get_idle_threshold, restart_service_if_running, set_idle_threshold
 from .log_utils import log
 from .settings import RESTART_PLASMASHELL_AFTER_APPLY, SETTINGS_PATH, get_setting, set_setting
 from .version_info import APP_NAME, APP_VERSION
@@ -76,6 +79,7 @@ class SettingsWindow(QMainWindow):
 
         self._add_page("Általános", "preferences-system", self._build_general_page())
         self._add_page("Profilváltás", "video-display", self._build_profile_switch_page())
+        self._add_page("Laptop kijelző", "computer-laptop", self._build_edp_blank_page())
         self.menu.setCurrentRow(1)
 
         # -- Bezárás --------------------------------------------------------- #
@@ -154,9 +158,66 @@ class SettingsWindow(QMainWindow):
         lay.addWidget(hint)
         return page
 
+    def _build_edp_blank_page(self) -> QWidget:
+        page, lay = self._new_page("Automatikus elsötétítés")
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Elsötétítés ennyi tétlenség után:"))
+        self.sb_idle = QSpinBox()
+        self.sb_idle.setRange(1, 60)
+        self.sb_idle.setSuffix(" perc")
+        # A conf másodpercben tárol; a mező percben mutatja (felfelé kerekítve).
+        self.sb_idle.setValue(max(1, min(60, -(-get_idle_threshold() // 60))))
+        row.addWidget(self.sb_idle)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+        # Léptetés közben ne induljon újra minden kattintásra a szolgáltatás:
+        # az utolsó változás után kis késleltetéssel mentünk.
+        self._idle_save_timer = QTimer(self)
+        self._idle_save_timer.setSingleShot(True)
+        self._idle_save_timer.setInterval(800)
+        self._idle_save_timer.timeout.connect(self._save_idle_threshold)
+        self.sb_idle.valueChanged.connect(lambda _v: self._idle_save_timer.start())
+
+        hint = QLabel(
+            "Ennyi idő billentyű- és egértétlenség után a laptop kijelzőjének "
+            "háttérvilágítása kialszik, bármilyen mozdulatra visszaáll. Az "
+            "elsötétítést a panel-widget kapcsolója kapcsolja be/ki; ha éppen fut, "
+            "az új idő azonnal érvényes.<br><br>"
+            f"Beállítás fájl: <code>{EDP_BLANK_CONF}</code>"
+        )
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(hint)
+        return page
+
     # ----------------------------------------------------------------- #
     # Mentés
     # ----------------------------------------------------------------- #
+
+    def _save_idle_threshold(self):
+        seconds = self.sb_idle.value() * 60
+        try:
+            set_idle_threshold(seconds)
+            restarted = restart_service_if_running()
+            log(self.log_file, f"[SETTINGS] edp-blank IDLE_THRESHOLD={seconds} (szolgáltatás újraindítva: {restarted})")
+            self.statusBar().showMessage(
+                f"Mentve: {self.sb_idle.value()} perc"
+                + (" — az elsötétítés újraindult az új idővel." if restarted else "."),
+                4000,
+            )
+        except OSError as e:
+            log(self.log_file, f"[SETTINGS] edp-blank mentés sikertelen: {e!r}")
+            self.statusBar().showMessage(f"Mentés sikertelen: {e}", 6000)
+
+    def closeEvent(self, event):
+        # Bezáráskor a még függő (késleltetett) mentést is végrehajtjuk.
+        if self._idle_save_timer.isActive():
+            self._idle_save_timer.stop()
+            self._save_idle_threshold()
+        super().closeEvent(event)
 
     def _on_restart_toggled(self, checked: bool):
         try:
@@ -186,7 +247,16 @@ QPushButton {
 }
 QPushButton:hover   { background: #f5f8fc; border-color: #b9c4d4; }
 QPushButton:pressed { background: #e8ecf0; }
-"""
+QSpinBox { background: #ffffff; border: 1px solid #d7dbe0; border-radius: 6px;
+           padding: 4px 6px; min-width: 70px; }
+QSpinBox:focus { border-color: #2563eb; }
+QSpinBox::up-button, QSpinBox::down-button { width: 18px; border: none; background: #f5f8fc; }
+QSpinBox::up-button   { subcontrol-position: top right; border-top-right-radius: 6px; }
+QSpinBox::down-button { subcontrol-position: bottom right; border-bottom-right-radius: 6px; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: #e8f0fe; }
+QSpinBox::up-arrow   { image: url("@ICONS@/spin-up.svg");   width: 8px; height: 5px; }
+QSpinBox::down-arrow { image: url("@ICONS@/spin-down.svg"); width: 8px; height: 5px; }
+""".replace("@ICONS@", (Path(__file__).resolve().parent / "assets" / "icons").as_posix())
 
 
 def main():
