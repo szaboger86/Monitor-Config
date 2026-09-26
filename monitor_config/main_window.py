@@ -17,7 +17,9 @@ Layout (2026-09-11 véglegesített terv, ThinkPad ágról átemelve):
 from __future__ import annotations
 
 import json
+import re
 import socket
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -76,12 +78,44 @@ DISPLAY_NAMES = {
 # (ugyanaz a /tmp/mpvsocket, amit az audio-routing.sh is használ) élőben
 # lekérdezzük az aktuális "audio-device" property-t, és aszerint írjuk ki,
 # hogy a hang jelenleg a TV-n vagy natívan a Soundbaron (USB-C) megy.
-MPV_AUDIO_DEVICE_LABELS = {
-    "alsa/hdmi:CARD=Generic,DEV=1": "\nmpv lejátszás a TV-n keresztül",
-    "alsa/hdmi:CARD=Generic,DEV=2": "\nmpv lejátszás natívan, USB-C-n a Soundbarra",
-}
+# A DEV-sorszám az AMD HDMI-hangvezérlőn csatlakoztatáskor osztódik ki (portcsere
+# után elcsúszhat), ezért nem sorszám, hanem az `aplay -l` szerinti eszköznév
+# (ELD monitor_name) alapján döntünk — ugyanúgy, mint az audio-routing.sh.
+MPV_LABEL_TV = "\nmpv lejátszás a TV-n keresztül"
+MPV_LABEL_SOUNDBAR = "\nmpv lejátszás natívan, USB-C-n a Soundbarra"
+MPV_SOUNDBAR_NAME_KEYWORDS = ("citation", "harman", "soundbar")
+MPV_HDMI_DEVICE_RE = re.compile(r"^alsa/hdmi:CARD=(?P<card>[^,]+),DEV=(?P<dev>\d+)$")
 
 MPV_SOCKET_PATH = Path("/tmp/mpvsocket")
+
+
+def _hdmi_device_name(card: str, dev: int) -> str | None:
+    """Az `aplay -l` szerinti [név] a kártya dev-edik HDMI-eszközéhez."""
+    try:
+        out = subprocess.run(["aplay", "-l"], capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    names = [
+        m.group(1)
+        for line in out.splitlines()
+        if line.startswith("card ") and f": {card} " in line and "HDMI" in line
+        for m in [re.search(r"\[([^\]]*)\]$", line)]
+        if m
+    ]
+    return names[dev] if dev < len(names) else None
+
+
+def _mpv_audio_device_label(device: str) -> str:
+    unknown = "\nmpv lejátszás (ismeretlen audio-route)"
+    m = MPV_HDMI_DEVICE_RE.match(device)
+    if not m:
+        return unknown
+    name = (_hdmi_device_name(m.group("card"), int(m.group("dev"))) or "").lower()
+    if any(k in name for k in MPV_SOUNDBAR_NAME_KEYWORDS):
+        return MPV_LABEL_SOUNDBAR
+    if re.search(r"\btv\b", name):
+        return MPV_LABEL_TV
+    return unknown
 
 
 def _mpv_audio_device() -> str | None:
@@ -122,7 +156,7 @@ def _audio_route_suffix(profile_name: str) -> str:
     device = _mpv_audio_device()
     if device is None:
         return ""
-    return MPV_AUDIO_DEVICE_LABELS.get(device, "\nmpv lejátszás (ismeretlen audio-route)")
+    return _mpv_audio_device_label(device)
 
 
 # Megjegyzés / Felirat a kártyákon

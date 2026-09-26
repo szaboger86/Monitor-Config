@@ -9,6 +9,28 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 ## 2026-09-26 — 1.3.0 (ThinkPad)
 
+### Hiba: a „Hang → Soundbar” gomb egy üres HDMI-portra küldte az mpv hangját
+
+**Tünet:** A Hibaelhárítás „Hang → Soundbar” gombja után az mpv néma
+maradt, a státuszsor mégis „natívan, USB-C-n a Soundbarra”-t írt ki.
+
+**Ok:** Az `audio-routing.sh` és a `main_window.py` fix ALSA-sorszámokkal
+dolgozott (`tv` = `DEV=1`, `bar` = `DEV=2`). Az AMD HDMI-hangvezérlő a
+PCM-eszközöket csatlakoztatáskor osztja ki, így USB-C-portcsere /
+újradugás után a sorszám elcsúszik: az egyik porton a Soundbar `DEV=0`
+volt (`DEV=2` üres), a másikon `DEV=2`.
+
+**Javítás:** Mindkét helyen az `aplay -l` szerinti eszköznév (ELD
+`monitor_name`) alapján keresünk: Soundbar = `citation` / `harman` /
+`soundbar`, TV = `tv` (egész szó). Ha nincs találat, a script hibát ír
+ki, nem egy véletlen portra route-ol.
+
+**Mellékszál (hardver):** A ThinkPad bal oldali, felhasználóhoz közelebbi
+USB-C portján a Soundbar felé a kép és az ELD rendben van, a laptop
+(`pcm` RUNNING) küldi is a hangot, a Soundbar mégsem szól; a távolabbi
+porton hibátlan. Szoftveresen nem javítható — a Soundbar a távolabbi
+portra kerüljön.
+
 ### LOQ-ág fejlesztéseinek átvezetése a ThinkPad ágra
 
 A Lenovo-LOQ-dev ág (0.3.3) teljes fejlesztése beolvasztva, a
