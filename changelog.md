@@ -7,6 +7,30 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-09-26 — 1.3.1 (ThinkPad)
+
+### Hiba: Film módban a hang egy üres HDMI-portra ment (KDE-átnevezés)
+
+**Tünet:** USB-C-portcsere után a Film / sorozat mód a hangot a
+„Harman Kardon Soundbar” nevű sinkre állította — a Soundbar mégsem szólt.
+
+**Ok:** A sink-neveket a KDE hangbeállításaiban adott átnevezés
+(`~/.config/wireplumber/wireplumber.conf.d/00-plasma-pa.conf`) a
+PipeWire node-névhez köti (`…HiFi__HDMI1__sink`), ami a PCM-slot
+sorszáma, nem az eszközé. Portcsere után a `HDMI1` sink a `device 3`-ra
+(üres port) mutatott, a Soundbar (`Citation MB`, `device 8`) pedig a
+`HDMI3` sinken volt, általános néven. Az `audio_switch.py` és a plasmoid
+a Description-ben keresett „harman”-t → az üres portot választották.
+
+**Javítás:** Elsődleges azonosítás a sink `alsa.card` / `alsa.device`
+property-je + az `aplay -l` eszköznév (ELD `monitor_name`) alapján
+(`citation` / `harman` / `soundbar`); a Description-kulcsszavas keresés
+csak tartalék. Ugyanez a plasmoidban (`aplay -l` + `pactl list sinks`
+egy parancsban).
+
+**Megjegyzés:** A KDE-átnevezés ettől még rossz nevet mutat a
+hangerőszabályzóban — a hangbeállításokban érdemes visszaállítani.
+
 ## 2026-09-26 — 1.3.0 (ThinkPad)
 
 ### APT-szoftverforrás eltávolítva a csomagból

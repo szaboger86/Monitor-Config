@@ -29,7 +29,11 @@ PlasmoidItem {
     // Wayland alatt nincs xrandr-kép a kimenetekről — a KScreen állapotát kérdezzük le.
     readonly property string cmdHdmi: "kscreen-doctor -o"
     // LC_ALL=C: a mezőnevek (Name/Description/State) ne legyenek lokalizálva.
-    readonly property string cmdSoundbar: "env LC_ALL=C pactl list sinks"
+    // Előtte az `aplay -l` is lefut: a Soundbart elsődlegesen a sink mögötti
+    // fizikai eszköz ELD-neve (pl. "Citation MB") alapján azonosítjuk, mert a
+    // sink Description-je (KDE-átnevezés) portcsere után rossz portra mutathat.
+    readonly property string cmdSoundbar: "env LC_ALL=C sh -c 'aplay -l; echo " + sinksMarker + "; pactl list sinks'"
+    readonly property string sinksMarker: "@@PACTL-SINKS@@"
     // A Laptop mód nem vált hangkimenetet, ezért azt is mutatjuk, hogy a
     // Soundbar-e az alapértelmezett kimenet (hová megy ténylegesen a hang).
     readonly property string cmdDefaultSink: "pactl get-default-sink"
@@ -38,6 +42,8 @@ PlasmoidItem {
     // a Name és Description mezőkre illesztve, kisbetűsítve.
     // A sorrend prioritás: a "hdmi" csak végső tartalék (ThinkPadon a TV is HDMI).
     readonly property var soundbarKeywords: ["harman", "citation", "soundbar", "hdmi"]
+    // Az audio_switch.py SOUNDBAR_DEVICE_KEYWORDS-e: az `aplay -l` [név] mezőjére.
+    readonly property var soundbarDeviceKeywords: ["citation", "harman", "soundbar"]
 
     // A tényleges kijelző-profilváltást a telepített monitor-config végzi,
     // a widget csak meghívja azt --apply-jal — a kapcsolási logika ott marad egy helyen.
@@ -111,12 +117,35 @@ PlasmoidItem {
     }
 
     function parseSoundbarState(text) {
-        const blocks = text.split(/^Sink #/m).slice(1);
+        const parts = text.split(sinksMarker);
+        const aplayText = parts.length > 1 ? parts[0] : "";
+        const blocks = parts[parts.length - 1].split(/^Sink #/m).slice(1);
 
-        // Az első olyan sink, ami a legelőrébb álló kulcsszóra illeszkedik.
+        // "kártya:eszköz" -> név az `aplay -l` kimenetéből, pl. "0:8" -> "Citation MB".
+        const deviceNames = {};
+        for (const line of aplayText.split("\n")) {
+            const m = line.match(/^card (\d+): .*, device (\d+): .*\[([^\]]*)\]\s*$/);
+            if (m)
+                deviceNames[m[1] + ":" + m[2]] = m[3].trim().toLowerCase();
+        }
+
         let block = null;
         let name = "";
-        for (const keyword of soundbarKeywords) {
+
+        // 1. Elsődleges: a sink mögötti fizikai eszköz neve (alsa.card/alsa.device).
+        for (const candidate of blocks) {
+            const card = (candidate.match(/^\s*alsa\.card\s*=\s*"([^"]*)"/m) || [])[1];
+            const dev = (candidate.match(/^\s*alsa\.device\s*=\s*"([^"]*)"/m) || [])[1];
+            const devName = deviceNames[card + ":" + dev] || "";
+            if (soundbarDeviceKeywords.some(k => devName.indexOf(k) !== -1)) {
+                block = candidate;
+                name = (candidate.match(/^\s*Name:\s*(.+)$/m) || [])[1] || "";
+                break;
+            }
+        }
+
+        // 2. Tartalék: az első olyan sink, ami a legelőrébb álló kulcsszóra illeszkedik.
+        for (const keyword of (block === null ? soundbarKeywords : [])) {
             for (const candidate of blocks) {
                 const candName = (candidate.match(/^\s*Name:\s*(.+)$/m) || [])[1] || "";
                 const candDesc = (candidate.match(/^\s*Description:\s*(.+)$/m) || [])[1] || "";
