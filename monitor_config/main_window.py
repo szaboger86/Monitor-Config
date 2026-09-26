@@ -6,7 +6,7 @@ A tényleges profilváltás-logika a `.app` modulban van (Qt-független) —
 ez a fájl csak a megjelenítést és a felhasználói interakciót kezeli.
 
 Layout (2026-09-11 véglegesített terv, ThinkPad ágról átemelve):
-  1. Címsor: "Kijelző beállítások" (+ halvány telepített/dev jelző, Beállítások, Névjegy)
+  1. Címsor: "Kijelző beállítások" (+ halvány telepített/előzetes/dev jelző, Beállítások, Információ, Névjegy)
   2. Státuszsor: jelenlegi KScreen állapot, mindig látható
   3. Két másodlagos gomb: Automatikus felismerés / Kijelzők újrafelvétele
   4. Három nagy profil-csempe egymás mellett
@@ -52,6 +52,7 @@ from .app import (
     run_sequence,
 )
 from .about import AboutDialog
+from .info_dialog import InfoDialog
 from .audio_switch import switch_audio_for_profile
 from .autodetect import detect_current_kscreen_setup, detect_saved_kscreen_setup
 from .command_utils import run_cmd
@@ -64,7 +65,7 @@ from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .troubleshoot_window import TroubleshootWindow
-from .version_info import get_window_title, is_installed_instance
+from .version_info import IS_PREVIEW, get_origin_label, get_window_title, is_installed_instance
 
 # A GUI-ban megjelenített nevek — ugyanaz a térkép, mint a cli.py-ban.
 DISPLAY_NAMES = {
@@ -303,24 +304,33 @@ class MainWindow(QWidget):
         title_lbl = QLabel("Kijelző beállítások")
         title_lbl.setObjectName("windowTitle")
 
-        self.origin_tag = QLabel(
-            "telepített" if is_installed_instance() else "fejlesztői"
-        )
+        if IS_PREVIEW:
+            origin_short = "előzetes"
+        else:
+            origin_short = "telepített" if is_installed_instance() else "fejlesztői"
+        self.origin_tag = QLabel(origin_short)
         self.origin_tag.setObjectName("originTag")
-        self.origin_tag.setToolTip(
-            "Ez a példány a "
-            + ("telepített (.deb) csomagból" if is_installed_instance() else "fejlesztői forrásból")
-            + " fut."
-        )
+        self.origin_tag.setToolTip(f"Ez a példány: {get_origin_label()}.")
+
+        # „i” = Információ (Stabil / Előzetes, frissítés), „?” = Névjegy.
+        info_btn = QPushButton()
+        info_btn.setFlat(True)
+        info_btn.setToolTip("Információ")
+        ico = QIcon.fromTheme("help-about")
+        if not ico.isNull():
+            info_btn.setIcon(ico)
+        else:
+            info_btn.setText("ℹ")
+        info_btn.clicked.connect(self.show_info)
 
         help_btn = QPushButton()
         help_btn.setFlat(True)
         help_btn.setToolTip("Névjegy")
-        ico = QIcon.fromTheme("help-about")
+        ico = QIcon.fromTheme("question")
         if not ico.isNull():
             help_btn.setIcon(ico)
         else:
-            help_btn.setText("ℹ")
+            help_btn.setText("?")
         help_btn.clicked.connect(self.show_about)
 
         settings_btn = QPushButton()
@@ -335,6 +345,7 @@ class MainWindow(QWidget):
         titlebar.addWidget(title_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(self.origin_tag, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(info_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(help_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(titlebar)
 
@@ -663,6 +674,13 @@ class MainWindow(QWidget):
             log(self.log_file, "About opened")
         except Exception as e:
             log(self.log_file, f"About FAIL: {e}")
+
+    def show_info(self):
+        try:
+            InfoDialog(self).exec()
+            log(self.log_file, "Info opened")
+        except Exception as e:
+            log(self.log_file, f"Info FAIL: {e}")
             notify("Névjegy hiba", str(e), "critical", 6000, self.log_file)
 
     def closeEvent(self, ev):

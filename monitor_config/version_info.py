@@ -27,6 +27,15 @@ def get_window_title(dry_run: bool = False) -> str:
     return title
 
 
+def get_origin_label() -> str:
+    """Melyik változat fut: Stabil (.deb), Előzetes, vagy fejlesztői forrás."""
+    if IS_PREVIEW:
+        return "Előzetes (felhasználói telepítés)"
+    if is_installed_instance():
+        return "Stabil (telepített .deb)"
+    return "fejlesztői forrás"
+
+
 def is_installed_instance() -> bool:
     """
     Igaz, ha ez a folyamat a telepített (.deb-ből származó,

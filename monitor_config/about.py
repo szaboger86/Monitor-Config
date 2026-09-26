@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Névjegy ablak — a főablak címsorának „i” gombjával nyílik.
+Névjegy ablak — a főablak címsorának „?” gombjával nyílik.
 
 A megjelenített szöveg (HTML) az AboutDialog.__init__-ben van; a verzió és
 a program neve a version_info.py-ból jön, azt itt nem kell kézzel frissíteni.
@@ -11,7 +11,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QTextBrowser, QVBoxLayout
 
 from .config import LOG_FILE_PATH
-from .version_info import APP_NAME, APP_VERSION, is_installed_instance
+from .version_info import APP_NAME, APP_VERSION, get_origin_label
 
 
 class AboutDialog(QDialog):
@@ -21,7 +21,7 @@ class AboutDialog(QDialog):
         self.setModal(True)
         self.setMinimumSize(420, 380)
 
-        origin = "telepített (.deb)" if is_installed_instance() else "fejlesztői forrás"
+        origin = get_origin_label()
 
         text = f"""
 <h2 style="margin-bottom:0">{APP_NAME}</h2>
