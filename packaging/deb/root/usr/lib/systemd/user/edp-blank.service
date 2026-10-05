@@ -1,0 +1,8 @@
+[Unit]
+Description=Laptop panel (eDP) automatikus elsötétítése idle esetén (kézi kapcsoló, plasmoid)
+Documentation=https://github.com/szaboger/Kijelzo
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/monitor-config/edp-blank.sh watch
+TimeoutStopSec=5
