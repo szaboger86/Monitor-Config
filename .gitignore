@@ -19,3 +19,8 @@ __pycache__/
 build/
 dist/
 *.deb
+
+
+# Ideiglenes archívum és diff-kimenet:
+Monitor-config.zip
+diff.txt
