@@ -1,0 +1,18 @@
+[Desktop Entry]
+Categories=Utility;Development;
+Comment[hu_HU]=Python venv + PySide6 telepítése/frissítése ehhez: Monitor-Config
+Comment=Python venv + PySide6 telepítése/frissítése ehhez: Monitor-Config
+Exec=konsole -e bash -c "'/home/szaboger/Projects-helyi/Monitor-Config/build_venv.sh'; echo; read -n1 -s -r -p 'Nyomj meg egy billentyűt a bezáráshoz...'"
+GenericName[hu_HU]=
+GenericName=
+Icon=system-software-install
+MimeType=
+Name[hu_HU]=Monitor-Config venv build
+Name=Monitor-Config venv build
+Path=/home/szaboger/Projects-helyi/Monitor-Config
+StartupNotify=true
+Terminal=false
+TerminalOptions=
+Type=Application
+X-KDE-SubstituteUID=false
+X-KDE-Username=
