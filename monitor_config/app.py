@@ -20,6 +20,7 @@ profilváltás logikájához hozzá kellene nyúlni.
 """
 
 import re
+import os
 
 from .log_utils import log
 from .command_utils import run_cmd
@@ -123,6 +124,14 @@ def _classify_saved_outputs():
     return laptop, tv, soundbar, connected
 
 
+def is_wayland_session() -> bool:
+    return (
+        os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
+        or bool(os.environ.get("WAYLAND_DISPLAY"))
+    )
+
+
+
 def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str]:
     if profile_name not in KSCREEN_PROFILES:
         raise RuntimeError(f"Ismeretlen profil: {profile_name}")
@@ -223,6 +232,23 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
     parts = ["kscreen-doctor"]
 
     for output in enabled:
+        # Wayland: a már bekapcsolt Soundbar-ághoz nem nyúlunk, mert a
+        # Rendszerbeállításokban beállított replikát (eDP tükre) a
+        # pozíció/mód/scale újraküldése elrontaná. A Plasma 6.3
+        # kscreen-doctor-ja még nem tud "mirror"-t (az csak 6.6-tól van).
+        # Kivétel a javító újraalkalmazás: ott a reset épp lekapcsolta.
+        if (
+            is_wayland_session()
+            and soundbar is not None
+            and output.name == soundbar.name
+            and output.enabled
+            and not reapply
+        ):
+            if logf:
+                log(logf, f"[KSCREEN] Wayland: {output.name} (Soundbar) bekapcsolva, nem nyúlunk hozzá (replika marad)")
+            continue
+
+
         mode_id, _, _ = target_modes[output.name]
         x, y = positions[output.name]
         parts.extend(
