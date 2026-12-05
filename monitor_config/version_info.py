@@ -10,12 +10,16 @@ APP_DISPLAY_NAME = "Kijelző beállítások"
 #   1. szám (főverzió) - nagy, esetleg nem visszafelé kompatibilis változás;
 #   2. szám (kisebb funkció) - új, visszafelé kompatibilis funkció/bővítés;
 #   3. szám (javítás) - hibajavítás, funkcióbővítés nélkül.
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 APP_CHANNEL = "thinkpad-local"
 
 # A stabil (.deb) változat mellé telepített preview (packaging/preview/)
 # ezt a környezeti változót állítja be: saját naplómappa + jelzés az ablakcímben.
 IS_PREVIEW = os.environ.get("MONITOR_CONFIG_PREVIEW") == "1"
+
+# A .desktop fájl neve (kiterjesztés nélkül). Wayland alatt ez az ablak
+# app_id-ja: ebből találja meg a KDE a címsor- és tálcaikont.
+DESKTOP_FILE_NAME = "monitor-config-preview" if IS_PREVIEW else "monitor-config"
 
 
 def get_window_title(dry_run: bool = False) -> str:

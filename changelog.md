@@ -7,6 +7,22 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-05 — 1.5.1 (ThinkPad)
+
+### Hiba: Wayland alatt a főablak címsorában a Wayland „W" alapikonja látszott
+
+**Ok:** az app `python3 main.py`-ként fut, ezért az ablak app_id-ja
+`main.py` volt. Wayland alatt a KDE a címsor- és tálcaikont a `.desktop`
+fájlból veszi, amit az app_id alapján keres — `main.py` nevűt nem talált,
+így az alapikon maradt (a `setWindowIcon` Waylanden nem számít).
+
+**Javítás:** `QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)` indításkor
+(főablak és `--settings`): `monitor-config`, előzetes példányban
+`monitor-config-preview` (`version_info.DESKTOP_FILE_NAME`). Az ablak ikonja
+is a `.desktop` ikonjára (`preferences-desktop-display`) igazítva.
+Fejlesztői (nem telepített) futtatásnál az ikon csak akkor jön, ha a
+`monitor-config.desktop` telepítve van.
+
 ## 2026-12-05 — 1.5.0 (ThinkPad)
 
 ### Hiba + új funkció: az mpv hang nélkül maradt, mert más program foglalta a Soundbart
