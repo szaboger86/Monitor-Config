@@ -17,13 +17,16 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QProcess
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
+from .audio_busy import close_holder, find_hdmi_holders
 from .command_utils import run_cmd, strip_ansi
 from .config import STATE_DIR
 from .continuous_monitor import (
@@ -113,6 +116,33 @@ class TroubleshootWindow(QWidget):
         audio_row.addWidget(self.b_audio_bar)
         audio_row.addStretch(1)
         root.addLayout(audio_row)
+
+        # -- Hangkimenet-foglaltság (mpv "Device or resource busy" ellen) --- #
+        busy_row = QHBoxLayout()
+        busy_row.setSpacing(10)
+
+        self.b_busy_check = QPushButton("Ki foglalja a hangkimenetet?")
+        self.b_busy_check.setObjectName("secondaryButton")
+        self.b_busy_check.setToolTip(
+            "Megkeresi, mely programok használják a HDMI hangkimeneteket "
+            "(pl. EasyEffects, FluidSynth). Ha ilyen van, az mpv nem tudja "
+            "közvetlenül megnyitni az eszközt, és hang nélkül marad."
+        )
+        self.b_busy_check.clicked.connect(
+            lambda: self.refresh_audio_holders(announce=True)
+        )
+        busy_row.addWidget(self.b_busy_check)
+        busy_row.addStretch(1)
+        root.addLayout(busy_row)
+
+        # A foglaló programok panelje: csak akkor látszik, ha van foglaló.
+        self.busy_panel = QFrame()
+        self.busy_panel.setObjectName("busyPanel")
+        self.busy_layout = QVBoxLayout(self.busy_panel)
+        self.busy_layout.setContentsMargins(12, 10, 12, 10)
+        self.busy_layout.setSpacing(8)
+        self.busy_panel.setVisible(False)
+        root.addWidget(self.busy_panel)
 
         # -- Napló sor -------------------------------------------------------- #
         log_row = QHBoxLayout()
@@ -276,6 +306,92 @@ class TroubleshootWindow(QWidget):
             self._set_buttons_enabled(True)
             self._reload_main_window()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Az ablak megnyitásakor csendben ellenőrzünk: ha van foglaló
+        # program, a panel magától megjelenik.
+        self.refresh_audio_holders()
+
+    def refresh_audio_holders(self, announce: bool = False):
+        """Megkeresi, mely programok foglalják a HDMI-hangkimeneteket, és a
+        panelben egy-egy "Bezárás" gombbal megjeleníti őket. Foglaló nélkül
+        a panel rejtve marad (announce=True esetén a napló ezt ki is írja)."""
+        while self.busy_layout.count():
+            item = self.busy_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+
+        holders = find_hdmi_holders(self.log_file)
+        self.busy_panel.setVisible(bool(holders))
+
+        if announce:
+            self._append_section("=== Hangkimenet-foglaltság ===")
+            if not holders:
+                self._append("Jelenleg egyik program sem használja a HDMI hangkimeneteket.")
+            for h in holders:
+                pid = f" (pid {h['pid']})" if h["pid"] else ""
+                how = " — közvetlenül (ALSA)" if h.get("direct") else ""
+                self._append(f"{h['name']}{pid} → {', '.join(h['sinks'])}{how}")
+
+        if not holders:
+            return
+
+        title = QLabel(
+            "A HDMI hangkimenetet jelenleg ezek a programok használják. Ha "
+            "közben egy másik program (pl. az mpv) is rá akar írni, hang nélkül "
+            "maradhat (\"Device or resource busy\"):"
+        )
+        title.setWordWrap(True)
+        self.busy_layout.addWidget(title)
+
+        for holder in holders:
+            row = QWidget()
+            row.setObjectName("busyRow")
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(10)
+
+            pid = f" (pid {holder['pid']})" if holder["pid"] else ""
+            how = " — közvetlenül (ALSA)" if holder.get("direct") else ""
+            label = QLabel(
+                f"<b>{_escape_html(holder['name'])}</b>{pid} — "
+                f"{_escape_html(', '.join(holder['sinks']))}{how}"
+            )
+            row_layout.addWidget(label, 1)
+
+            if holder["protected"]:
+                note = QLabel("használatban, nem zárható be innen")
+                note.setObjectName("mutedLabel")
+                row_layout.addWidget(note)
+            else:
+                button = QPushButton("Bezárás")
+                button.setObjectName("dangerButton")
+                button.setToolTip(
+                    "A program szelíden kilép (SIGTERM). Ha háttérszolgáltatás, "
+                    "csak a mostani bejelentkezésig marad leállítva."
+                )
+                button.clicked.connect(
+                    lambda _checked=False, h=holder: self.close_audio_holder(h)
+                )
+                row_layout.addWidget(button)
+
+            self.busy_layout.addWidget(row)
+
+    def close_audio_holder(self, holder: dict):
+        self._set_buttons_enabled(False)
+        try:
+            self._append_section(f"=== {holder['name']} bezárása ===")
+            ok, message = close_holder(holder, self.log_file)
+            color = "#1f9d55" if ok else "#c0392b"
+            self._append_html(
+                f'<span style="color:{color};">{_escape_html(message)}</span>'
+            )
+        finally:
+            self._set_buttons_enabled(True)
+            self.refresh_audio_holders()
+
     def _reload_main_window(self):
         """A főablak státuszsorát is frissítjük, mert az audio-route váltás
         után az ott megjelenő 'mpv lejátszás ...' sor elévül."""
@@ -288,6 +404,7 @@ class TroubleshootWindow(QWidget):
         self.b_autofix.setEnabled(enabled)
         self.b_audio_tv.setEnabled(enabled)
         self.b_audio_bar.setEnabled(enabled)
+        self.b_busy_check.setEnabled(enabled)
 
     # ----------------------------------------------------------------- #
     # Folyamatos diagnosztika / napló
@@ -348,6 +465,19 @@ QPushButton#tertiaryButton {
     padding: 9px 12px; color: #6b7280;
 }
 QPushButton#tertiaryButton:hover { background: #e4e7eb; color: #1b1e24; }
+
+QFrame#busyPanel {
+    background: #fff7e6; border: 1px solid #f0c36d; border-radius: 8px;
+}
+QFrame#busyPanel QLabel, QWidget#busyRow { background: transparent; }
+QLabel#mutedLabel { color: #6b7280; }
+
+QPushButton#dangerButton {
+    background: #ffffff; border: 1px solid #e0a3a3; border-radius: 8px;
+    padding: 7px 14px; color: #a32020;
+}
+QPushButton#dangerButton:hover   { background: #fdeeee; border-color: #c97b7b; }
+QPushButton#dangerButton:pressed { background: #f7dcdc; }
 
 QTextEdit#logOutput {
     background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px;
