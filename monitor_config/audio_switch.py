@@ -51,6 +51,19 @@ def _list_sinks(logf=None):
     return sinks
 
 
+def _alsa_device_names(logf=None):
+    """{(card, device): név} az `aplay -l` kimenetéből, pl. ("0", "8"): "Citation MB"."""
+    rc, out, _err = run_cmd("env LC_ALL=C aplay -l", logf)
+    if rc != 0:
+        return {}
+    names = {}
+    for line in out.splitlines():
+        m = re.match(r"^card (\d+): .*, device (\d+): .*\[([^\]]*)\]\s*$", line)
+        if m:
+            names[(m.group(1), m.group(2))] = m.group(3).strip()
+    return names
+
+
 def _find_sink(keywords, exclude_keywords, logf=None):
     sinks = _list_sinks(logf)
     for name, description in sinks:

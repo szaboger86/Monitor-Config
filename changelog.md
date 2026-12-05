@@ -7,6 +7,22 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-05 — 0.4.0 (LOQ, a ThinkPad 1.5.0 átvétele — LOQ-n még nem tesztelve)
+
+### Hiba + új funkció: az mpv hang nélkül maradhat, ha más program használja a HDMI-hangkimenetet
+
+**Tünet:** az mpv (`ao=alsa`, direkt HDMI) `[ao/alsa] Playback open error:
+Device or resource busy` hibával hang nélkül marad, ha a kimenetet közben
+más program (pl. EasyEffects, FluidSynth) használja a PipeWire-on át.
+
+**Javítás:** új modul (`monitor_config/audio_busy.py`: `pw-dump` +
+`/proc/asound` alapján felismeri a PipeWire-on át és a közvetlenül (ALSA)
+használó programokat). Hibaelhárítás ablak: megnyitáskor és a „Ki foglalja a
+hangkimenetet?" gombbal kiírja őket, a nem védett programokhoz „Bezárás"
+gomb (systemd user-service stop, egyébként szelíd SIGTERM; SIGKILL soha).
+Nem zárható be: PipeWire/WirePlumber, plasmashell, kwin, mpv, maga a program.
+Az `audio_switch.py` kapott egy `_alsa_device_names()` segédfüggvényt.
+
 ## 2026-09-25 — 0.3.3
 
 - Új rövid profilnév: `tv` (= `film`).
