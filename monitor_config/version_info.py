@@ -10,7 +10,7 @@ APP_DISPLAY_NAME = "Kijelző beállítások"
 #   1. szám (főverzió) - nagy, esetleg nem visszafelé kompatibilis változás;
 #   2. szám (kisebb funkció) - új, visszafelé kompatibilis funkció/bővítés;
 #   3. szám (javítás) - hibajavítás, funkcióbővítés nélkül.
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.6.1"
 APP_CHANNEL = "thinkpad-local"
 
 # A stabil (.deb) változat mellé telepített preview (packaging/preview/)
