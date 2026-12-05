@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QProcess
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -35,6 +35,7 @@ from .continuous_monitor import (
     stop_continuous_monitor,
 )
 from .log_utils import log
+from .theme import status_color
 
 # ThinkPad-specifikus: az mpv futó lejátszásának hangkimenetét váltja
 # (TV SPDIF-en át / Soundbar USB-C-n közvetlenül) az mpv IPC socketjén.
@@ -44,6 +45,22 @@ AUDIO_ROUTE_LABELS = {
     "tv": "Hang → TV",
     "bar": "Hang → Soundbar",
 }
+
+def _accent() -> str:
+    return status_color("accent")
+
+
+def _ok() -> str:
+    return status_color("ok")
+
+
+def _err() -> str:
+    return status_color("error")
+
+
+def _muted() -> str:
+    return status_color("muted")
+
 
 def _escape_html(text: str) -> str:
     return (
@@ -90,6 +107,7 @@ class TroubleshootWindow(QWidget):
         actions_row.addWidget(self.b_autofix)
         actions_row.addStretch(1)
         actions_row.addWidget(self.b_clear)
+        root.addWidget(self._section_label("Diagnosztika és javítás"))
         root.addLayout(actions_row)
 
         # -- Audio-route gombok sora (ThinkPad) ------------------------------ #
@@ -115,6 +133,7 @@ class TroubleshootWindow(QWidget):
         audio_row.addWidget(self.b_audio_tv)
         audio_row.addWidget(self.b_audio_bar)
         audio_row.addStretch(1)
+        root.addWidget(self._section_label("Hang"))
         root.addLayout(audio_row)
 
         # -- Hangkimenet-foglaltság (mpv "Device or resource busy" ellen) --- #
@@ -166,7 +185,22 @@ class TroubleshootWindow(QWidget):
         log_row.addWidget(self.b_monitor)
         log_row.addWidget(self.b_open_log)
         log_row.addStretch(1)
+        root.addWidget(self._section_label("Napló"))
         root.addLayout(log_row)
+
+        # Breeze ikonok a gombokon: gyorsabban felismerhetők. (Hiányzó ikon esetén
+        # a gomb egyszerűen ikon nélkül marad.)
+        for button, icon_name in (
+            (self.b_diagnostics, "system-search"),
+            (self.b_autofix, "tools-wizard"),
+            (self.b_clear, "edit-clear-all"),
+            (self.b_audio_tv, "video-television"),
+            (self.b_audio_bar, "audio-volume-high"),
+            (self.b_busy_check, "audio-card"),
+            (self.b_monitor, "utilities-system-monitor"),
+            (self.b_open_log, "folder-open"),
+        ):
+            button.setIcon(QIcon.fromTheme(icon_name))
 
         self._refresh_monitor_button()
 
@@ -183,11 +217,16 @@ class TroubleshootWindow(QWidget):
         )
         root.addWidget(self.output, 1)
 
-        self.setStyleSheet(QSS)
 
     # ----------------------------------------------------------------- #
     # Segédek
     # ----------------------------------------------------------------- #
+
+    @staticmethod
+    def _section_label(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("sectionTitle")
+        return label
 
     def _append_html(self, html: str):
         self.output.append(html)
@@ -203,7 +242,7 @@ class TroubleshootWindow(QWidget):
         # felette/alatta lévő parancsok kimenetétől.
         self._append_html(
             f'<div style="margin-top:6px;">'
-            f'<span style="color:#2563eb; font-weight:600;">$ {_escape_html(cmd)}</span>'
+            f'<span style="color:{_accent()}; font-weight:600;">$ {_escape_html(cmd)}</span>'
             f'</div>'
         )
         log(self.log_file, f"[TROUBLESHOOT] {label}: $ {cmd}")
@@ -214,9 +253,9 @@ class TroubleshootWindow(QWidget):
             )
         if err.strip():
             self._append_html(
-                f'<pre style="margin:2px 0; white-space:pre-wrap; color:#c0392b;">{_escape_html(err.rstrip())}</pre>'
+                f'<pre style="margin:2px 0; white-space:pre-wrap; color:{_err()};">{_escape_html(err.rstrip())}</pre>'
             )
-        exit_color = "#1f9d55" if rc == 0 else "#c0392b"
+        exit_color = _ok() if rc == 0 else _err()
         self._append_html(
             f'<span style="color:{exit_color};">(kilépőkód: {rc})</span>'
         )
@@ -228,7 +267,7 @@ class TroubleshootWindow(QWidget):
         cmd_display = " ".join([program, *args])
         self._append_html(
             f'<div style="margin-top:6px;">'
-            f'<span style="color:#2563eb; font-weight:600;">$ {_escape_html(cmd_display)}</span>'
+            f'<span style="color:{_accent()}; font-weight:600;">$ {_escape_html(cmd_display)}</span>'
             f'</div>'
         )
         log(self.log_file, f"[TROUBLESHOOT] {label}: $ {cmd_display}")
@@ -252,10 +291,10 @@ class TroubleshootWindow(QWidget):
         if err.strip():
             log(self.log_file, "STDERR_RAW:", err.rstrip())
             self._append_html(
-                f'<pre style="margin:2px 0; white-space:pre-wrap; color:#c0392b;">{_escape_html(err.rstrip())}</pre>'
+                f'<pre style="margin:2px 0; white-space:pre-wrap; color:{_err()};">{_escape_html(err.rstrip())}</pre>'
             )
         log(self.log_file, f"RC={rc}")
-        exit_color = "#1f9d55" if rc == 0 else "#c0392b"
+        exit_color = _ok() if rc == 0 else _err()
         self._append_html(
             f'<span style="color:{exit_color};">(kilépőkód: {rc})</span>'
         )
@@ -267,7 +306,7 @@ class TroubleshootWindow(QWidget):
 
     def _append_section(self, text: str):
         self._append_html(
-            f'<div style="margin-top:10px; color:#6b7280; font-weight:600;">{_escape_html(text)}</div>'
+            f'<div style="margin-top:10px; color:{_muted()}; font-weight:600;">{_escape_html(text)}</div>'
         )
 
     def run_diagnostics(self):
@@ -384,7 +423,7 @@ class TroubleshootWindow(QWidget):
         try:
             self._append_section(f"=== {holder['name']} bezárása ===")
             ok, message = close_holder(holder, self.log_file)
-            color = "#1f9d55" if ok else "#c0392b"
+            color = _ok() if ok else _err()
             self._append_html(
                 f'<span style="color:{color};">{_escape_html(message)}</span>'
             )
@@ -449,38 +488,3 @@ class TroubleshootWindow(QWidget):
             self._append_section(f"Nem sikerült megnyitni: {STATE_DIR}")
 
 
-QSS = """
-QWidget            { background: #eef0f2; color: #1b1e24;
-                     font-family: "Noto Sans"; font-size: 12.5px; }
-
-QPushButton#secondaryButton {
-    background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px;
-    padding: 9px 12px;
-}
-QPushButton#secondaryButton:hover  { background: #f5f8fc; border-color: #b9c4d4; }
-QPushButton#secondaryButton:pressed { background: #e8ecf0; }
-
-QPushButton#tertiaryButton {
-    background: transparent; border: 1px solid #d7dbe0; border-radius: 8px;
-    padding: 9px 12px; color: #6b7280;
-}
-QPushButton#tertiaryButton:hover { background: #e4e7eb; color: #1b1e24; }
-
-QFrame#busyPanel {
-    background: #fff7e6; border: 1px solid #f0c36d; border-radius: 8px;
-}
-QFrame#busyPanel QLabel, QWidget#busyRow { background: transparent; }
-QLabel#mutedLabel { color: #6b7280; }
-
-QPushButton#dangerButton {
-    background: #ffffff; border: 1px solid #e0a3a3; border-radius: 8px;
-    padding: 7px 14px; color: #a32020;
-}
-QPushButton#dangerButton:hover   { background: #fdeeee; border-color: #c97b7b; }
-QPushButton#dangerButton:pressed { background: #f7dcdc; }
-
-QTextEdit#logOutput {
-    background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px;
-    padding: 8px;
-}
-"""

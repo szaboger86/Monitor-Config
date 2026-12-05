@@ -64,6 +64,7 @@ from .profiles import INACTIVE_PROFILES, KSCREEN_PROFILES, PROFILE_ALL, PROFILE_
 from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
+from .theme import init_theme
 from .troubleshoot_window import TroubleshootWindow
 from .version_info import (
     DESKTOP_FILE_NAME,
@@ -427,7 +428,6 @@ class MainWindow(QWidget):
 
         QShortcut(QKeySequence(QKeySequence.StandardKey.HelpContents), self, activated=self.show_about)
 
-        self.setStyleSheet(QSS)
 
         self._refresh_auto_button_text()
         self.reload()
@@ -704,52 +704,6 @@ class MainWindow(QWidget):
 # Stílus (Breeze-közeli, kék akcent — a jóváhagyott mockup alapján)
 # --------------------------------------------------------------------------- #
 
-QSS = """
-QWidget            { background: #eef0f2; color: #1b1e24;
-                     font-family: "Noto Sans"; font-size: 12.5px; }
-
-QLabel#windowTitle  { font-size: 15px; font-weight: 600; }
-QLabel#originTag    { color: #9aa0a8; font-size: 10.5px; }
-
-QFrame#statusBar    { background: #ffffff; border: 1px solid #d7dbe0;
-                      border-radius: 8px; }
-QFrame#statusBar QWidget { background: transparent; }
-QLabel#statusDot    { color: #1f9d55; font-size: 10px; padding-right: 4px; background: transparent; }
-QLabel#statusText   { color: #1b1e24; background: transparent; }
-
-QPushButton#secondaryButton {
-    background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px;
-    padding: 9px 12px;
-}
-QPushButton#secondaryButton:hover  { background: #f5f8fc; border-color: #b9c4d4; }
-QPushButton#secondaryButton:pressed { background: #e8ecf0; }
-
-QFrame#tile {
-    background: #ffffff; border: 1.5px solid #d7dbe0; border-radius: 12px;
-}
-QFrame#tile:hover { border-color: #aebbcc; }
-QFrame#tile:disabled { background: #f3f4f6; border-color: #e5e7eb; }
-QFrame#tile:disabled QLabel#tileTitle, QFrame#tile:disabled QLabel#tileSub { color: #9ca3af; }
-QFrame#tile[active="true"] { border-color: #2563eb; background: #e8f0fe; }
-
-/* A csempén belüli minden gyerek widget hátterét átlátszóra állítjuk,
-   különben a globális QWidget háttérszín (#eef0f2) "átüt" az ikonok
-   és a szövegek körül, szürke keretes hatást okozva. */
-QFrame#tile QWidget { background: transparent; }
-
-QLabel#tileTitle { font-size: 13.5px; font-weight: 600; background: transparent; }
-QFrame#tile[active="true"] QLabel#tileTitle { color: #2563eb; }
-QLabel#tileSub   { font-size: 11px; color: #6b7280; background: transparent; }
-
-QFrame#divider { background: #d7dbe0; max-height: 1px; border: none; }
-
-QPushButton#tertiaryButton {
-    background: transparent; border: 1px solid #d7dbe0; border-radius: 8px;
-    padding: 10px 12px; color: #6b7280;
-}
-QPushButton#tertiaryButton:hover   { background: #e4e7eb; color: #1b1e24; }
-QPushButton#tertiaryButton:pressed { background: #d7dbe0; }
-"""
 
 
 # --------------------------------------------------------------------------- #
@@ -762,6 +716,7 @@ def main():
     # amit az app_id alapján talál meg. Beállítás nélkül az app_id "main.py"
     # lenne (nincs hozzá .desktop), és a Wayland alapértelmezett "W" ikonja látszana.
     QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)
+    init_theme(app)
     init_notifications()
     w = MainWindow()
     w.show()

@@ -7,6 +7,20 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-05 — 1.6.0 (ThinkPad)
+
+### Újdonság: KDE Breeze megjelenés, Automatikus / Világos / Sötét téma
+
+**Ok:** a globális `QWidget { background … }` stíluslap miatt a Qt a régimódi
+widget- és görgetősáv-rajzolásra esett vissza (a Hibaelhárítás görgetősávja
+„1995-ös" lett).
+
+**Javítás:** a program a natív Breeze stílust használja; a stíluslap csak a
+névvel ellátott egyedi elemekre vonatkozik, a palettából számolt színekkel
+(`monitor_config/theme.py`). Beállítások → Megjelenés: Automatikus (a rendszer
+színsémája), Világos, Sötét — azonnal érvényes. A Hibaelhárításban ikonok és
+szakaszcímek lettek.
+
 ## 2026-12-05 — 1.5.1 (ThinkPad)
 
 ### Hiba: Wayland alatt a főablak címsorában a Wayland „W" alapikonja látszott
