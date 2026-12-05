@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -34,7 +34,7 @@ from .config import LOG_FILE_PATH
 from .edp_blank import EDP_BLANK_CONF, get_idle_threshold, restart_service_if_running, set_idle_threshold
 from .log_utils import log
 from .settings import RESTART_PLASMASHELL_AFTER_APPLY, SETTINGS_PATH, get_setting, set_setting
-from .version_info import APP_NAME, APP_VERSION
+from .version_info import APP_NAME, APP_VERSION, DESKTOP_FILE_NAME
 
 
 class SettingsWindow(QMainWindow):
@@ -264,6 +264,7 @@ def main():
     from .log_utils import log_open
 
     app = QApplication(sys.argv)
+    QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)  # Wayland: címsor-ikon
     logf = log_open()
     w = SettingsWindow(logf)
     w.show()
