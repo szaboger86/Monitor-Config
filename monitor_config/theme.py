@@ -143,7 +143,6 @@ QPushButton#dangerButton { color: @error@; }
 QTextEdit#logOutput { background: @card@; border: 1px solid @border@; border-radius: 6px;
                       padding: 8px; }
 
-QScrollArea#pageScroll, QScrollArea#pageScroll > QWidget > QWidget { background: transparent; }
 QLabel#gridHead  { padding: 4px 0 6px 0; border-bottom: 1px solid @border@; }
 QLabel#gridLabel { color: @muted@; padding: 6px 0; border-bottom: 1px solid @soft@; }
 QLabel#gridCell  { padding: 6px 0; border-bottom: 1px solid @soft@; }

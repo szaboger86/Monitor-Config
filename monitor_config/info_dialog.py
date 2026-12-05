@@ -133,6 +133,10 @@ class InfoDialog(QDialog):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(content)
+        # Átlátszó háttér stíluslap nélkül (a stíluslap a görgetősávot is
+        # régimódi rajzolásra kényszerítené).
+        scroll.viewport().setAutoFillBackground(False)
+        content.setAutoFillBackground(False)
         return scroll, lay
 
     @staticmethod

@@ -7,6 +7,16 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-05 — 1.6.1 (ThinkPad)
+
+### Hiba: az Információ ablak görgetősávja régimódi, fekete blokkos volt
+
+**Ok:** a témában egy `QScrollArea#pageScroll > QWidget > QWidget` stíluslap-szabály
+a görgetősávra is ráillett, és ettől a Qt a régi rajzolásra váltott.
+
+**Javítás:** a szabály kikerült, az átlátszó hátteret kódból állítjuk
+(`setAutoFillBackground(False)`), így a natív Breeze görgetősáv látszik.
+
 ## 2026-12-05 — 1.6.0 (ThinkPad)
 
 ### Újdonság: KDE Breeze megjelenés, Automatikus / Világos / Sötét téma
