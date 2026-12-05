@@ -7,6 +7,34 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-05 — 1.5.0 (ThinkPad)
+
+### Hiba + új funkció: az mpv hang nélkül maradt, mert más program foglalta a Soundbart
+
+**Tünet:** az mpv (`ao=alsa`, direkt HDMI-passthrough) nem adott hangot, a
+terminálban `[ao/alsa] Playback open error: Device or resource busy`,
+majd `Could not open/initialize audio device -> no sound`. A kimenet
+választása (`soundbar-default.lua`, `DEV=2`) jó volt.
+
+**Ok:** a Soundbar HDMI-eszközét a PipeWire tartotta nyitva, mert valamelyik
+program a PipeWire-on át használta: először az EasyEffects (az ő kimenete
+a Soundbar sinkre kötött), utána a FluidSynth (user service, a
+bejelentkezéssel indul). Az ALSA `hdmi:` eszközt egyszerre csak egy
+program nyithatja meg, ezért az mpv nem tudta. A `pactl suspend-sink`
+nem segített: az aktív kapcsolat miatt a sink azonnal visszaébredt.
+
+**Javítás:** új modul (`monitor_config/audio_busy.py`), ami a `pw-dump`
+alapján megkeresi, mely programok kapcsolódnak a futó HDMI-sinkekre.
+Hibaelhárítás ablak: megnyitáskor (és a „Ki foglalja a hangkimenetet?"
+gombbal) kiírja őket, mindegyik mellett „Bezárás" gombbal. A systemd
+user-service-t `systemctl --user stop`-pal állítja le, a többit szelíd
+SIGTERM-mel (SIGKILL-t sosem küld). Nem zárható be: PipeWire/WirePlumber,
+plasmashell, kwin, mpv és maga a program.
+Teszt: ideiglenes `pw-cat` és a valódi `fluidsynth.service` felismerése
+és bezárása; bezárás után a `pcm8p` státusza pár mp múlva `closed`.
+
+**Megjegyzés:** a service csak a következő bejelentkezésig marad leállítva.
+
 ## 2026-09-26 — 1.4.0 (ThinkPad)
 
 ### Új: az eDP-elsötétítés ideje a Beállítások ablakban
