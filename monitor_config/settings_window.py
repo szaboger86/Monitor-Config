@@ -16,6 +16,7 @@ from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QCheckBox,
     QFrame,
     QHBoxLayout,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QPushButton,
+    QRadioButton,
     QSpinBox,
     QStackedWidget,
     QVBoxLayout,
@@ -33,7 +35,8 @@ from PySide6.QtWidgets import (
 from .config import LOG_FILE_PATH
 from .edp_blank import EDP_BLANK_CONF, get_idle_threshold, restart_service_if_running, set_idle_threshold
 from .log_utils import log
-from .settings import RESTART_PLASMASHELL_AFTER_APPLY, SETTINGS_PATH, get_setting, set_setting
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, SETTINGS_PATH, THEME_MODE, get_setting, set_setting
+from .theme import THEME_AUTO, THEME_DARK, THEME_LIGHT, apply_theme, init_theme
 from .version_info import APP_NAME, APP_VERSION, DESKTOP_FILE_NAME
 
 
@@ -80,6 +83,7 @@ class SettingsWindow(QMainWindow):
         self._add_page("Általános", "preferences-system", self._build_general_page())
         self._add_page("Profilváltás", "video-display", self._build_profile_switch_page())
         self._add_page("Laptop kijelző", "computer-laptop", self._build_edp_blank_page())
+        self._add_page("Megjelenés", "preferences-desktop-theme", self._build_appearance_page())
         self.menu.setCurrentRow(1)
 
         # -- Bezárás --------------------------------------------------------- #
@@ -90,7 +94,6 @@ class SettingsWindow(QMainWindow):
         bottom.addWidget(close_btn)
         root.addLayout(bottom)
 
-        self.setStyleSheet(QSS)
 
     # ----------------------------------------------------------------- #
     # Oldalak
@@ -138,6 +141,46 @@ class SettingsWindow(QMainWindow):
         hint.setWordWrap(True)
         lay.addWidget(hint)
         return page
+
+    def _build_appearance_page(self) -> QWidget:
+        page, lay = self._new_page("Megjelenés")
+
+        caption = QLabel("Téma")
+        caption.setObjectName("sectionTitle")
+        lay.addWidget(caption)
+
+        self.theme_group = QButtonGroup(self)
+        current = get_setting(THEME_MODE)
+        for mode, text in (
+            (THEME_AUTO, "Automatikus (a rendszer színsémáját követi)"),
+            (THEME_LIGHT, "Világos"),
+            (THEME_DARK, "Sötét"),
+        ):
+            radio = QRadioButton(text)
+            radio.setChecked(current == mode)
+            radio.toggled.connect(
+                lambda checked, m=mode: checked and self._on_theme_changed(m)
+            )
+            self.theme_group.addButton(radio)
+            lay.addWidget(radio)
+
+        hint = QLabel(
+            "A program a KDE Breeze stílusát használja. Az „Automatikus” mód a "
+            "KDE aktuális színsémáját követi; a választás azonnal érvényes."
+        )
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+        return page
+
+    def _on_theme_changed(self, mode: str):
+        try:
+            set_setting(THEME_MODE, mode)
+            log(self.log_file, f"[SETTINGS] {THEME_MODE}={mode}")
+        except OSError as e:
+            log(self.log_file, f"[SETTINGS] mentés sikertelen: {e!r}")
+            self.statusBar().showMessage(f"Mentés sikertelen: {e}", 6000)
+        apply_theme(QApplication.instance(), mode)
 
     def _build_profile_switch_page(self) -> QWidget:
         page, lay = self._new_page("Profilváltás")
@@ -228,35 +271,6 @@ class SettingsWindow(QMainWindow):
             self.statusBar().showMessage(f"Mentés sikertelen: {e}", 6000)
 
 
-QSS = """
-QWidget          { background: #eef0f2; color: #1b1e24;
-                   font-family: "Noto Sans"; font-size: 12.5px; }
-QLabel#windowTitle  { font-size: 15px; font-weight: 600; }
-QFrame#card      { background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px; }
-QFrame#card QWidget { background: transparent; }
-QLabel#sectionTitle { font-weight: 600; }
-QLabel#hint      { color: #6b7280; font-size: 11px; }
-QListWidget#menu { background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px;
-                   padding: 6px; outline: 0; }
-QListWidget#menu::item { padding: 7px 8px; border-radius: 6px; }
-QListWidget#menu::item:hover    { background: #f5f8fc; }
-QListWidget#menu::item:selected { background: #e8f0fe; color: #2563eb; }
-QPushButton {
-    background: #ffffff; border: 1px solid #d7dbe0; border-radius: 8px;
-    padding: 7px 16px;
-}
-QPushButton:hover   { background: #f5f8fc; border-color: #b9c4d4; }
-QPushButton:pressed { background: #e8ecf0; }
-QSpinBox { background: #ffffff; border: 1px solid #d7dbe0; border-radius: 6px;
-           padding: 4px 6px; min-width: 70px; }
-QSpinBox:focus { border-color: #2563eb; }
-QSpinBox::up-button, QSpinBox::down-button { width: 18px; border: none; background: #f5f8fc; }
-QSpinBox::up-button   { subcontrol-position: top right; border-top-right-radius: 6px; }
-QSpinBox::down-button { subcontrol-position: bottom right; border-bottom-right-radius: 6px; }
-QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: #e8f0fe; }
-QSpinBox::up-arrow   { image: url("@ICONS@/spin-up.svg");   width: 8px; height: 5px; }
-QSpinBox::down-arrow { image: url("@ICONS@/spin-down.svg"); width: 8px; height: 5px; }
-""".replace("@ICONS@", (Path(__file__).resolve().parent / "assets" / "icons").as_posix())
 
 
 def main():
@@ -265,6 +279,7 @@ def main():
 
     app = QApplication(sys.argv)
     QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)  # Wayland: címsor-ikon
+    init_theme(app)
     logf = log_open()
     w = SettingsWindow(logf)
     w.show()

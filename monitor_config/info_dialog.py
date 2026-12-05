@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
 )
 
 from .config import STATE_DIR
-from .settings_window import QSS
 from .version_info import APP_NAME, APP_VERSION, IS_PREVIEW, get_origin_label
 
 # Az install_preview.sh írja a telepített Előzetes gyökerébe: "<ág> @ <commit>".
@@ -111,7 +110,6 @@ class InfoDialog(QDialog):
         bottom.addWidget(close_btn)
         root.addLayout(bottom)
 
-        self.setStyleSheet(QSS + INFO_QSS)
 
     # ----------------------------------------------------------------- #
     # Oldalak
@@ -231,10 +229,3 @@ class InfoDialog(QDialog):
         return page
 
 
-# A Beállítások ablak QSS-e mellé: görgetési terület + összevető rács.
-INFO_QSS = """
-QScrollArea#pageScroll, QScrollArea#pageScroll > QWidget > QWidget { background: transparent; }
-QLabel#gridHead  { padding: 4px 0 6px 0; border-bottom: 1px solid #d7dbe0; }
-QLabel#gridLabel { color: #6b7280; padding: 6px 0; border-bottom: 1px solid #eef0f2; }
-QLabel#gridCell  { padding: 6px 0; border-bottom: 1px solid #eef0f2; }
-"""

@@ -18,8 +18,12 @@ SETTINGS_PATH = CONFIG_DIR / "settings.json"
 # ezért alapból bekapcsolt.
 RESTART_PLASMASHELL_AFTER_APPLY = "restart_plasmashell_after_apply"
 
+# Megjelenés: "auto" (a rendszer színsémáját követi), "light" vagy "dark".
+THEME_MODE = "theme_mode"
+
 DEFAULTS = {
     RESTART_PLASMASHELL_AFTER_APPLY: True,
+    THEME_MODE: "auto",
 }
 
 
