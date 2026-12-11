@@ -65,6 +65,7 @@ from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .theme import init_theme
+from .tips_window import TipsDialog
 from .troubleshoot_window import TroubleshootWindow
 from .version_info import (
     DESKTOP_FILE_NAME,
@@ -333,6 +334,16 @@ class MainWindow(QWidget):
             info_btn.setText("ℹ")
         info_btn.clicked.connect(self.show_info)
 
+        tips_btn = QPushButton()
+        tips_btn.setFlat(True)
+        tips_btn.setToolTip("Tippek")
+        ico = QIcon.fromTheme("help-contents")
+        if not ico.isNull():
+            tips_btn.setIcon(ico)
+        else:
+            tips_btn.setText("?")
+        tips_btn.clicked.connect(self.show_tips)
+
         help_btn = QPushButton()
         help_btn.setFlat(True)
         help_btn.setToolTip("Névjegy")
@@ -356,6 +367,7 @@ class MainWindow(QWidget):
         titlebar.addWidget(self.origin_tag, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(info_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(tips_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(help_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(titlebar)
 
@@ -691,6 +703,14 @@ class MainWindow(QWidget):
         except Exception as e:
             log(self.log_file, f"Info FAIL: {e}")
             notify("Névjegy hiba", str(e), "critical", 6000, self.log_file)
+
+    def show_tips(self):
+        try:
+            TipsDialog(self).exec()
+            log(self.log_file, "Tips opened")
+        except Exception as e:
+            log(self.log_file, f"Tips FAIL: {e}")
+            notify("Tippek hiba", str(e), "critical", 6000, self.log_file)
 
     def closeEvent(self, ev):
         try:

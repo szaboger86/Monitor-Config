@@ -7,6 +7,20 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.7.0 (ThinkPad)
+
+### Új: Tippek ablak (főablak „?" gombja), szerkeszthető
+
+A tippek gépenként külön élnek: `~/.config/monitor-config/tippek/` (első
+megnyitáskor a mellékelt tippek átmásolódnak), így a ThinkPaden és a LOQ-n
+más-más tippek lehetnek. Az ablakban: **Szerkesztés**, **Új tipp**,
+**Törlés**, **Mellékeltek visszaállítása** (csak a hiányzókat másolja vissza).
+Formázó eszköztár: félkövér, dőlt, aláhúzott, kód, Cím / Alcím / Szöveg,
+felsorolás, számozott lista, link, formázás törlése. A mentés tiszta HTML-t
+ír, a megjelenést a `tippek/stilus.css` adja (a kód háttere a világos/sötét
+témához igazodik). Mellékelt tippek: soundbar kábel után, Easy Effects,
+ThinkPad USB-C port, plasmoid frissítése.
+
 ## 2026-12-05 — 1.6.1 (ThinkPad)
 
 ### Hiba: az Információ ablak görgetősávja régimódi, fekete blokkos volt
