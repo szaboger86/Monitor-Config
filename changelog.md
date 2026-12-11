@@ -4,8 +4,22 @@ Ez a fájl a projektben előforduló nehezebben visszakereshető hibákat,
 azok okát és a javításukat gyűjti, dátum szerint, hogy később (vagy más
 projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
+## 2026-12-11 — 1.5.0 (LOQ, szerkeszthető Tippek; verziószám a telepített 1.5.0-hoz igazítva)
 
+### Új: a Tippek szerkeszthetők (formázó eszköztáras szerkesztő)
 
+A tippek gépenként külön élnek: `~/.config/monitor-config/tippek/` (első
+megnyitáskor a mellékelt tippek átmásolódnak), így a ThinkPaden és a LOQ-n
+más-más tippek lehetnek. A Tippek ablakban: **Szerkesztés**, **Új tipp**,
+**Törlés**, **Mellékeltek visszaállítása** (csak a hiányzókat másolja vissza,
+a szerkesztetteket nem írja felül). Az eszköztár: félkövér, dőlt, aláhúzott,
+kód, Cím / Alcím / Szöveg, felsorolás, számozott lista, link, formázás törlése.
+A mentés tiszta HTML-t ír (`<h1>`, `<p>`, `<b>`…), nem a Qt saját kimenetét,
+így a `tippek/stilus.css` megjelenése és a kézi szerkesztés is megmarad.
+A tipp címe az első „Cím” sor; a fájlnév előtagja adja a sorrendet.
+
+**Verziószám:** a LOQ-on telepített változat 1.5.0, ezért a forrás is ezt
+mutatja (korábban 0.4.0 ezen az ágon).
 
 ## 2026-12-11 — 0.4.0 (LOQ, a telepített ThinkPad-vonal Tippek és Profilok megoldásának átvétele)
 
@@ -27,38 +41,6 @@ ablak), Naplózás (mpv napló). Régi, lapos `settings.json` automatikusan az
 **LOQ-os eltérés:** a „Soundbar keresése" alapértéke **bekapcsolt** (a ThinkPad
 vonalon kikapcsolt), így a meglévő LOQ-viselkedés nem változik. A `scale.1`
 kényszerítés megmaradt a profilváltásnál.
-
-## 2026-12-05 — 0.4.1 (LOQ, a ThinkPad 1.5.1 átvétele — LOQ-n még nem tesztelve)
-
-### Hiba: Wayland alatt a főablak címsorában a Wayland „W" alapikonja látszott
-
-**Ok:** az app `python3 main.py`-ként fut, ezért az ablak app_id-ja
-`main.py` volt. Wayland alatt a KDE a címsor- és tálcaikont a `.desktop`
-fájlból veszi, amit az app_id alapján keres — ilyet nem talált, így az
-alapikon maradt (a `setWindowIcon` Waylanden nem számít).
-
-**Javítás:** `QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)` indításkor
-(főablak és `--settings`): `monitor-config`, előzetes példányban
-`monitor-config-preview` (`version_info.DESKTOP_FILE_NAME`). Az ablak ikonja
-a `.desktop` ikonjára (`preferences-desktop-display`) igazítva.
-Fejlesztői (nem telepített) futtatásnál az ikon csak telepített
-`monitor-config.desktop` esetén jön.
-
-## 2026-12-05 — 0.4.0 (LOQ, a ThinkPad 1.5.0 átvétele — LOQ-n még nem tesztelve)
-
-### Hiba + új funkció: az mpv hang nélkül maradhat, ha más program használja a HDMI-hangkimenetet
-
-**Tünet:** az mpv (`ao=alsa`, direkt HDMI) `[ao/alsa] Playback open error:
-Device or resource busy` hibával hang nélkül marad, ha a kimenetet közben
-más program (pl. EasyEffects, FluidSynth) használja a PipeWire-on át.
-
-**Javítás:** új modul (`monitor_config/audio_busy.py`: `pw-dump` +
-`/proc/asound` alapján felismeri a PipeWire-on át és a közvetlenül (ALSA)
-használó programokat). Hibaelhárítás ablak: megnyitáskor és a „Ki foglalja a
-hangkimenetet?" gombbal kiírja őket, a nem védett programokhoz „Bezárás"
-gomb (systemd user-service stop, egyébként szelíd SIGTERM; SIGKILL soha).
-Nem zárható be: PipeWire/WirePlumber, plasmashell, kwin, mpv, maga a program.
-Az `audio_switch.py` kapott egy `_alsa_device_names()` segédfüggvényt.
 
 ## 2026-09-25 — 0.3.3
 
