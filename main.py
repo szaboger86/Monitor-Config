@@ -94,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="újraindítja a Plasma asztalt (ha beragadt vagy fekete lett)",
     )
     group.add_argument(
+        "--layout",
+        action="store_true",
+        help="megnyitja a Kijelzők elrendezése ablakot",
+    )
+    group.add_argument(
         "--settings",
         action="store_true",
         help="megnyitja a Beállítások ablakot",
@@ -162,6 +167,12 @@ def main() -> int:
         from monitor_config.cli import restart_shell_headless
 
         return restart_shell_headless()
+
+    if args.layout:
+        from monitor_config.layout_window import main as layout_main
+
+        layout_main()
+        return 0
 
     if args.settings:
         from monitor_config.settings_window import main as settings_main

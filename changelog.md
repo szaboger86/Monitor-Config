@@ -7,6 +7,24 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.8.0 (ThinkPad)
+
+### Új: Profilok (Beállítások → Profilok), átvéve a LOQ ágról
+
+A profil-függő beállítások (Soundbar keresése, mpv hangkimenet, TV helye)
+profilonként külön tárolódnak (`settings.py`), a főablak címsorában az aktív
+profil látszik (📍). Új Beállítások-oldalak: Profilok, Módváltás (Soundbar
+keresése), Hang (mpv kimenet), Elrendezés (TV helye irány szerint és a
+„Kijelzők elrendezése" húzós ablak, `--layout`), Naplózás (mpv napló). Régi,
+lapos `settings.json` automatikusan az „Otthoni" profilba kerül.
+
+**ThinkPad-os beállítások:** a „Soundbar keresése" alapból **kikapcsolt** (a
+korábbi viselkedés laptop + TV + Soundbar volt; kikapcsolva a külső kijelző a
+TV, Film módban a hang a TV HDMI-kimenetére megy — a profilon bekapcsolható).
+Profilváltáskor a KScreen logikai (skálázott) méretekkel számol, nincs
+`scale.1` kényszerítés. Az elrendezés-szerkesztő a világos/sötét témához igazodik.
+Új mellékelt tipp: „Soundbar keresése" beállítás.
+
 ## 2026-12-11 — 1.7.0 (ThinkPad)
 
 ### Új: Tippek ablak (főablak „?" gombja), szerkeszthető
