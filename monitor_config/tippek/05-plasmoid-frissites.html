@@ -1,0 +1,6 @@
+<h1>Plasmoid frissítése után</h1>
+<p>A plasmoid frissítése után teljes <b>plasmashell-újraindítás</b> kell. A widget eltávolítása és visszarakása nem elég, a régi kód a memóriában marad.</p>
+<p><b>GUI-ból:</b> főablak → <i>Asztal helyreállítása</i> gomb.<br>
+<b>Terminálból:</b> <code>monitor-config --restart-shell</code></p>
+<p><b>Forrásból futtatva:</b> <code>./kijelzo-dev.sh --restart-shell</code></p>
+<p>Ez a program saját, védett újraindítását használja, ezért érdemes a kézi <code>kquitapp6 plasmashell &amp;&amp; kstart plasmashell</code> helyett ezt használni: az asztal nem marad üresen, ha a parancs a plasmashell alól fut.</p>

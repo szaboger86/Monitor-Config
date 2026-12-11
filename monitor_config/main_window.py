@@ -56,9 +56,10 @@ from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
 from .profiles import INACTIVE_PROFILES, KSCREEN_PROFILES, PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR, is_profile_active
-from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_active_location, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
+from .tips_window import TipsDialog
 from .troubleshoot_window import TroubleshootWindow
 from .version_info import DESKTOP_FILE_NAME, get_window_title, is_installed_instance
 
@@ -226,6 +227,21 @@ class MainWindow(QWidget):
             + " fut."
         )
 
+        self.location_tag = QLabel()
+        self.location_tag.setObjectName("locationTag")
+        self.location_tag.setToolTip("Aktív profil (Beállítások → Profilok)")
+        self._refresh_location_tag()
+
+        tips_btn = QPushButton()
+        tips_btn.setFlat(True)
+        tips_btn.setToolTip("Tippek")
+        ico = QIcon.fromTheme("help-contents")
+        if not ico.isNull():
+            tips_btn.setIcon(ico)
+        else:
+            tips_btn.setText("?")
+        tips_btn.clicked.connect(self.show_tips)
+
         help_btn = QPushButton()
         help_btn.setFlat(True)
         help_btn.setToolTip("Névjegy")
@@ -246,8 +262,10 @@ class MainWindow(QWidget):
         settings_btn.clicked.connect(self.open_settings)
 
         titlebar.addWidget(title_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(self.location_tag, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(self.origin_tag, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(tips_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(help_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(titlebar)
 
@@ -508,9 +526,23 @@ class MainWindow(QWidget):
     def open_settings(self):
         if self.settings_window is None:
             self.settings_window = SettingsWindow(self.log_file, parent=self)
+            self.settings_window.location_changed.connect(lambda _name: self._on_location_changed())
         self.settings_window.show()
         self.settings_window.raise_()
         self.settings_window.activateWindow()
+
+    def _refresh_location_tag(self):
+        self.location_tag.setText(f"📍 {get_active_location()}")
+
+    def _on_location_changed(self):
+        # A profil-függő beállítások (pl. Soundbar keresése) a gombok
+        # állapotát is érinthetik, ezért azokat is frissítjük.
+        self._refresh_location_tag()
+        try:
+            self.reload()
+            self._refresh_auto_button_text()
+        except Exception as e:
+            log(self.log_file, f"[LOCATION] gombfrissítés sikertelen: {e!r}")
 
     def open_troubleshoot(self):
         if self.troubleshoot_window is None:
@@ -575,6 +607,14 @@ class MainWindow(QWidget):
             log(self.log_file, f"About FAIL: {e}")
             notify("Névjegy hiba", str(e), "critical", 6000, self.log_file)
 
+    def show_tips(self):
+        try:
+            TipsDialog(self).exec()
+            log(self.log_file, "Tips opened")
+        except Exception as e:
+            log(self.log_file, f"Tips FAIL: {e}")
+            notify("Tippek hiba", str(e), "critical", 6000, self.log_file)
+
     def closeEvent(self, ev):
         try:
             self.log_file.close()
@@ -593,6 +633,7 @@ QWidget            { background: #eef0f2; color: #1b1e24;
 
 QLabel#windowTitle  { font-size: 15px; font-weight: 600; }
 QLabel#originTag    { color: #9aa0a8; font-size: 10.5px; }
+QLabel#locationTag  { color: #2563eb; font-size: 11px; font-weight: 600; }
 
 QFrame#statusBar    { background: #ffffff; border: 1px solid #d7dbe0;
                       border-radius: 8px; }

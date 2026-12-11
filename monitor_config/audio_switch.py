@@ -10,9 +10,11 @@ profil vált, a hang viszont a beépített hangszórón marad.
 """
 
 import re
+import time
 
 from .command_utils import run_cmd
 from .log_utils import log
+from .settings import USE_SOUNDBAR, get_setting
 
 
 # A soundbar HDMI/DP hangeszközét ezekkel a kulcsszavakkal azonosítjuk a
@@ -20,6 +22,13 @@ from .log_utils import log
 # összehasonlítva) — gépfüggetlen, mert magára a fizikai soundbar-eszközre
 # illeszkedik, nem egy adott laptop PCI-címére.
 SOUNDBAR_KEYWORDS = ("harman", "soundbar", "hdmi")
+
+# A TV HDMI/DP hangeszköze (soundbar-keresés kikapcsolt állapotában).
+TV_KEYWORDS = ("hdmi", "displayport")
+
+# A HDMI hangeszköz a kimenet bekapcsolása után csak késve jelenik meg
+# PipeWire alatt, ezért ennyi ideig várunk rá (másodperc).
+TV_SINK_WAIT_SECONDS = 10
 
 # A beépített laptop-hangszóróhoz tipikusan ezek a kulcsszavak illenek.
 LAPTOP_KEYWORDS = ("analog", "analóg", "speaker", "hangszóró")
@@ -129,7 +138,20 @@ def switch_audio_for_profile(profile, logf=None) -> None:
             return
 
         profile_enabled_roles = profile.get("enabled_roles", ())
-        if "soundbar" in profile_enabled_roles:
+        use_soundbar = get_setting(USE_SOUNDBAR)
+        if "tv" in profile_enabled_roles and not use_soundbar:
+            # Soundbar nélkül: a hang a TV HDMI-kimenetére megy.
+            target = None
+            deadline = time.monotonic() + TV_SINK_WAIT_SECONDS
+            while True:
+                target = _find_sink(TV_KEYWORDS, exclude_keywords=(), logf=logf)
+                if target is not None or time.monotonic() >= deadline:
+                    break
+                time.sleep(1)
+            if target is None:
+                log(logf, "[AUDIO] Nem található TV (HDMI) hangkimenet, hangváltás kihagyva.")
+                return
+        elif "soundbar" in profile_enabled_roles and use_soundbar:
             target = _find_sink(SOUNDBAR_KEYWORDS, exclude_keywords=(), logf=logf)
             if target is None:
                 log(logf, "[AUDIO] Nem található soundbar-sink, hangváltás kihagyva.")

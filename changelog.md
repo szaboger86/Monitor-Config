@@ -7,6 +7,27 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 0.5.0 (LOQ, a telepített ThinkPad-vonal Tippek és Profilok megoldásának átvétele)
+
+### Új: Tippek ablak (főablak „?" gombja)
+
+`tips_window.py` + `tippek/*.html` (új tipp = új HTML fájl, programozás nélkül),
+közös párbeszédablak-stílus (`dialog_style.py`). A ThinkPad-specifikus
+USB-C-portos tipp LOQ-on kimaradt.
+
+### Új: Profilok (Beállítások → Profilok)
+
+A profil-függő beállítások (Soundbar keresése, mpv hangkimenet, TV helye)
+profilonként külön tárolódnak (`settings.py`), a főablak címsorában az aktív
+profil látszik (📍). Új Beállítások-oldalak: Profilok, Hang (mpv kimenet),
+Elrendezés (TV helye irány szerint + `--layout` / „Kijelzők elrendezése"
+ablak), Naplózás (mpv napló). Régi, lapos `settings.json` automatikusan az
+„Otthoni" profilba kerül.
+
+**LOQ-os eltérés:** a „Soundbar keresése" alapértéke **bekapcsolt** (a ThinkPad
+vonalon kikapcsolt), így a meglévő LOQ-viselkedés nem változik. A `scale.1`
+kényszerítés megmaradt a profilváltásnál.
+
 ## 2026-12-05 — 0.4.1 (LOQ, a ThinkPad 1.5.1 átvétele — LOQ-n még nem tesztelve)
 
 ### Hiba: Wayland alatt a főablak címsorában a Wayland „W" alapikonja látszott

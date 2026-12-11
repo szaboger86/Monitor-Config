@@ -30,6 +30,7 @@ class KScreenOutput:
     preferred_mode: str | None
     position: tuple[int, int]
     geometry_size: tuple[int, int]
+    scale: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ OUTPUT_RE = re.compile(r"^Output:\s+(\d+)\s+(\S+)\s*$", re.MULTILINE)
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 MODE_RE = re.compile(r"(\d+):(\d+x\d+@\d+(?:\.\d+)?)([*!]*)")
 GEOMETRY_RE = re.compile(r"^\s*Geometry:\s+(-?\d+),(-?\d+)\s+(\d+)x(\d+)\s*$", re.MULTILINE)
+SCALE_RE = re.compile(r"^\s*Scale:\s+([0-9.]+)\s*$", re.MULTILINE)
 PRIORITY_RE = re.compile(r"^\s*priority\s+(\d+)\s*$", re.MULTILINE)
 
 
@@ -106,6 +108,11 @@ def _parse_output_block(output_id: str, name: str, block: str) -> KScreenOutput:
     priority_match = PRIORITY_RE.search(block)
     priority = int(priority_match.group(1)) if priority_match else 0
 
+    scale_match = SCALE_RE.search(block)
+    scale = float(scale_match.group(1)) if scale_match else 1.0
+    if scale <= 0:
+        scale = 1.0
+
     lines = {line.strip() for line in block.splitlines()}
 
     return KScreenOutput(
@@ -120,6 +127,7 @@ def _parse_output_block(output_id: str, name: str, block: str) -> KScreenOutput:
         preferred_mode=preferred_mode,
         position=position,
         geometry_size=geometry_size,
+        scale=scale,
     )
 
 

@@ -2,6 +2,7 @@
 
 from .kscreen_input import KScreenParsedState, get_saved_kscreen_state, parse_kscreen_text
 from .log_utils import log
+from .settings import USE_SOUNDBAR, get_setting
 
 
 def _detect_from_state(
@@ -26,6 +27,13 @@ def _detect_from_state(
         return (
             "ismeretlen",
             "A laptop belső kijelzője nem azonosítható egyértelműen.",
+        )
+
+    if external and not get_setting(USE_SOUNDBAR):
+        # Soundbar-keresés kikapcsolva: bármilyen külső kijelző = TV.
+        return (
+            "Laptop + TV + Soundbar",
+            "Laptop + TV elérhető (soundbar-keresés kikapcsolva).",
         )
 
     if len(external) >= 2:
