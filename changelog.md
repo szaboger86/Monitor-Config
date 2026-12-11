@@ -7,6 +7,23 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.5.0 (LOQ, szerkeszthető Tippek; verziószám a telepített 1.5.0-hoz igazítva)
+
+### Új: a Tippek szerkeszthetők (formázó eszköztáras szerkesztő)
+
+A tippek gépenként külön élnek: `~/.config/monitor-config/tippek/` (első
+megnyitáskor a mellékelt tippek átmásolódnak), így a ThinkPaden és a LOQ-n
+más-más tippek lehetnek. A Tippek ablakban: **Szerkesztés**, **Új tipp**,
+**Törlés**, **Mellékeltek visszaállítása** (csak a hiányzókat másolja vissza,
+a szerkesztetteket nem írja felül). Az eszköztár: félkövér, dőlt, aláhúzott,
+kód, Cím / Alcím / Szöveg, felsorolás, számozott lista, link, formázás törlése.
+A mentés tiszta HTML-t ír (`<h1>`, `<p>`, `<b>`…), nem a Qt saját kimenetét,
+így a `tippek/stilus.css` megjelenése és a kézi szerkesztés is megmarad.
+A tipp címe az első „Cím” sor; a fájlnév előtagja adja a sorrendet.
+
+**Verziószám:** a LOQ-on telepített változat 1.5.0, ezért a forrás is ezt
+mutatja (korábban 0.5.0 dev / 0.4.0 main).
+
 ## 2026-12-11 — 0.5.0 (LOQ, a telepített ThinkPad-vonal Tippek és Profilok megoldásának átvétele)
 
 ### Új: Tippek ablak (főablak „?" gombja)
