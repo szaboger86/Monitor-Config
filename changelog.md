@@ -21,6 +21,22 @@ A tipp címe az első „Cím” sor; a fájlnév előtagja adja a sorrendet.
 **Verziószám:** a LOQ-on telepített változat 1.5.0, ezért a forrás is ezt
 mutatja (korábban 0.4.0 ezen az ágon).
 
+## 2026-12-11 — 1.5.1 (LOQ)
+
+### Hiba: Wayland alatt a főablak címsorában a Wayland „W" alapikonja látszott
+
+**Ok:** az app `python3 main.py`-ként fut, ezért az ablak app_id-ja `main.py`
+volt. Wayland alatt a KDE a címsor- és tálcaikont a `.desktop` fájlból veszi,
+amit az app_id alapján keres — ilyet nem talált. (A `setWindowIcon` Waylanden
+nem számít.)
+
+**Javítás:** `QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)` indításkor
+(főablak, Beállítások, Kijelzők elrendezése): `monitor-config`, előzetes
+példányban `monitor-config-preview` (`version_info.DESKTOP_FILE_NAME`). Az ablak
+ikonja a `.desktop` ikonjára (`preferences-desktop-display`) igazítva.
+Forrásból (nem telepítve) futtatva az ikon csak telepített
+`monitor-config.desktop` esetén jön. A dev ágról átemelve (0.4.1).
+
 ## 2026-12-11 — 0.4.0 (LOQ, a telepített ThinkPad-vonal Tippek és Profilok megoldásának átvétele)
 
 ### Új: Tippek ablak (főablak „?" gombja)

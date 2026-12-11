@@ -26,7 +26,7 @@ if __package__ in (None, ""):
     __package__ = "monitor_config"
 
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QPixmap
+from PySide6.QtGui import QGuiApplication, QIcon, QKeySequence, QShortcut, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -61,7 +61,7 @@ from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .tips_window import TipsDialog
 from .troubleshoot_window import TroubleshootWindow
-from .version_info import get_window_title, is_installed_instance
+from .version_info import DESKTOP_FILE_NAME, get_window_title, is_installed_instance
 
 # A GUI-ban megjelenített nevek — ugyanaz a térkép, mint a cli.py-ban.
 DISPLAY_NAMES = {
@@ -199,7 +199,10 @@ class MainWindow(QWidget):
         self.settings_window: SettingsWindow | None = None
 
         self.setWindowTitle(get_window_title(DRY_RUN))
-        self.setWindowIcon(QIcon.fromTheme("video-display"))
+        # Ugyanaz az ikon, mint a .desktop fájlban (preferences-desktop-display).
+        self.setWindowIcon(
+            QIcon.fromTheme("preferences-desktop-display", QIcon.fromTheme("video-display"))
+        )
         self.setMinimumWidth(820)
         self.resize(880, 480)
 
@@ -679,6 +682,10 @@ QPushButton#tertiaryButton:pressed { background: #d7dbe0; }
 
 def main():
     app = QApplication(sys.argv)
+    # Wayland alatt a címsor- és tálcaikont a .desktop fájlból veszi a KDE,
+    # amit az app_id alapján talál meg. Beállítás nélkül az app_id "main.py"
+    # lenne (nincs hozzá .desktop), és a Wayland alapértelmezett "W" ikonja látszana.
+    QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)
     init_notifications()
     w = MainWindow()
     w.show()

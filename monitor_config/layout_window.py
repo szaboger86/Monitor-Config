@@ -21,7 +21,7 @@ import sys
 import traceback
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -46,6 +46,7 @@ from .layouts import (
 )
 from .log_utils import log
 from .settings import get_active_location
+from .version_info import DESKTOP_FILE_NAME
 from .settings_window import QSS as SETTINGS_QSS
 
 
@@ -500,6 +501,7 @@ def main():
     from .log_utils import log_open
 
     app = QApplication(sys.argv)
+    QGuiApplication.setDesktopFileName(DESKTOP_FILE_NAME)  # Wayland: címsor-ikon
     logf = log_open()
     w = LayoutWindow(logf)
     w.show()
