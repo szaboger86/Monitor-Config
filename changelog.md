@@ -7,6 +7,12 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.5.1 (LOQ)
+
+Csak verziószám-igazítás: a main ágon ekkor került át a Wayland-ikon javítás
+(app_id / `DESKTOP_FILE_NAME`), ami a dev ágon már a 0.4.1-től megvolt. A két
+ág verziószáma így egyezik.
+
 ## 2026-12-11 — 1.5.0 (LOQ, szerkeszthető Tippek; verziószám a telepített 1.5.0-hoz igazítva)
 
 ### Új: a Tippek szerkeszthetők (formázó eszköztáras szerkesztő)
