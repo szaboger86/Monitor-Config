@@ -7,6 +7,25 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.9.1 (ThinkPad)
+
+### Javítás: Laptop módba váltás után „fagyás”, eltűnő egér (Wayland)
+
+**Tünet:** Film → Laptop mód után kb. egy percen belül a kép teljesen
+megállt, vagy eltűnt az egér; a gép közben élt (a bekapcsológombra reagált,
+a kernelnapló tiszta).
+**Ok:** Wayland alatt a bekapcsolt Soundbar-kimenethez (`DP-1`) a program
+nem nyúlt, mert feltételezte, hogy a laptop-kijelző tükre (replika). A
+ThinkPadon viszont nem tükör (`kscreen-doctor -j`: `replicationSource: 0`),
+hanem önálló, láthatatlan 1280×800-as asztalterület. Film módban a laptoppal
+együtt `960,2160`-ra került, Laptop módban a laptop visszaugrott `0,0`-ra, a
+Soundbar viszont ottmaradt — leszakadt, láthatatlan képernyő lett belőle, ahová
+az egér és az új ablakok (pl. Kijelzőbeállítás, kijelentkezési ablak) kerültek.
+**Javítás (`app.py`):** a „replika marad” kihagyás csak akkor él, ha a
+`kscreen-doctor -j` szerint a Soundbar ténylegesen a laptopot tükrözi; egyébként
+a Soundbar-kimenet a laptop pozíciójára kerül (mint az 1.6.1-ben).
+**Kézi helyreállítás:** `kscreen-doctor output.3.position.0,0`
+
 ## 2026-12-11 — 1.9.0 (ThinkPad)
 
 ### Új: foglalt HDMI hangkimenet figyelése Film / sorozat módban
