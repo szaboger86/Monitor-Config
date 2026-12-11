@@ -19,7 +19,10 @@ profilváltás logikájához hozzá kellene nyúlni.
 
 """
 
+import json
 import re
+import os
+import subprocess
 
 from .log_utils import log
 from .command_utils import run_cmd
@@ -135,6 +138,37 @@ def _classify_saved_outputs():
     tv = ranked[0] if ranked else None
     soundbar = ranked[1] if len(ranked) > 1 and get_setting(USE_SOUNDBAR) else None
     return laptop, tv, soundbar, connected
+
+
+def replication_sources(logf=None) -> dict[str, int]:
+    """
+    Kimenetnév -> replicationSource (a tükrözött kimenet azonosítója, 0 = nem
+    tükör) a `kscreen-doctor -j` szerint. Hiba esetén üres szótár.
+
+    A szöveges `kscreen-doctor -o` nem mutatja a tükrözést, ezért kell a JSON.
+    A teljes JSON-t (módlisták) szándékosan nem naplózzuk, csak az eredményt.
+    """
+    try:
+        res = subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True, timeout=10)
+        data = json.loads(res.stdout) if res.returncode == 0 else {}
+    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+        log(logf, f"[KSCREEN] 'kscreen-doctor -j' sikertelen: {e!r}")
+        return {}
+    sources = {
+        str(o.get("name")): int(o.get("replicationSource") or 0)
+        for o in data.get("outputs", [])
+        if isinstance(o, dict)
+    }
+    log(logf, f"[KSCREEN] replicationSource: {sources}")
+    return sources
+
+
+def is_wayland_session() -> bool:
+    return (
+        os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
+        or bool(os.environ.get("WAYLAND_DISPLAY"))
+    )
+
 
 
 def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str]:
@@ -271,7 +305,30 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
 
     parts = ["kscreen-doctor"]
 
+    # Wayland: a már bekapcsolt Soundbar-ághoz csak akkor nem nyúlunk, ha az
+    # TÉNYLEG a laptop-kijelző tükre (a Rendszerbeállításokban beállított
+    # replika): azt a pozíció/mód újraküldése elrontaná, és a Plasma 6.3
+    # kscreen-doctor-ja még nem tud "mirror"-t (az csak 6.6-tól van).
+    # Ha nem tükör, önálló, láthatatlan asztalterület: ha a helyén hagynánk,
+    # a laptop elmozdulása után (pl. Film → Laptop mód) leszakadna róla, és
+    # az egér, illetve az oda nyíló ablakok "eltűnnének" — ez fagyásnak
+    # látszott. Ilyenkor a laptopra pozícionáljuk, mint a többi kimenetet.
+    # Kivétel a javító újraalkalmazás: ott a reset épp lekapcsolta.
+    keep_soundbar_replica = False
+    if is_wayland_session() and soundbar is not None and soundbar.enabled and not reapply:
+        source = replication_sources(logf).get(soundbar.name, 0)
+        keep_soundbar_replica = bool(source) and str(source) == str(laptop.output_id)
+        if not keep_soundbar_replica and logf:
+            log(logf, f"[KSCREEN] Wayland: {soundbar.name} (Soundbar) nem a laptop tükre "
+                      f"(replicationSource={source}), a laptopra pozícionáljuk")
+
     for output in enabled:
+        if keep_soundbar_replica and output.name == soundbar.name:
+            if logf:
+                log(logf, f"[KSCREEN] Wayland: {output.name} (Soundbar) a laptop tükre, nem nyúlunk hozzá (replika marad)")
+            continue
+
+
         mode_id, _, _ = target_modes[output.name]
         x, y = positions[output.name]
         parts.extend(

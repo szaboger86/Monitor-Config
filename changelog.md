@@ -7,6 +7,51 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.9.1 (ThinkPad)
+
+### Javítás: Laptop módba váltás után „fagyás”, eltűnő egér (Wayland)
+
+**Tünet:** Film → Laptop mód után kb. egy percen belül a kép teljesen
+megállt, vagy eltűnt az egér; a gép közben élt (a bekapcsológombra reagált,
+a kernelnapló tiszta).
+**Ok:** Wayland alatt a bekapcsolt Soundbar-kimenethez (`DP-1`) a program
+nem nyúlt, mert feltételezte, hogy a laptop-kijelző tükre (replika). A
+ThinkPadon viszont nem tükör (`kscreen-doctor -j`: `replicationSource: 0`),
+hanem önálló, láthatatlan 1280×800-as asztalterület. Film módban a laptoppal
+együtt `960,2160`-ra került, Laptop módban a laptop visszaugrott `0,0`-ra, a
+Soundbar viszont ottmaradt — leszakadt, láthatatlan képernyő lett belőle, ahová
+az egér és az új ablakok (pl. Kijelzőbeállítás, kijelentkezési ablak) kerültek.
+**Javítás (`app.py`):** a „replika marad” kihagyás csak akkor él, ha a
+`kscreen-doctor -j` szerint a Soundbar ténylegesen a laptopot tükrözi; egyébként
+a Soundbar-kimenet a laptop pozíciójára kerül (mint az 1.6.1-ben).
+**Kézi helyreállítás:** `kscreen-doctor output.3.position.0,0`
+
+## 2026-12-11 — 1.9.0 (ThinkPad)
+
+### Új: foglalt HDMI hangkimenet figyelése Film / sorozat módban
+
+**Tünet:** bekapcsolás után (FluidSynth és EasyEffects automatikusan indul)
+Film módban az mpv-nek nincs hangja.
+**Ok:** az mpv `ao=alsa` módban közvetlenül nyitja a HDMI-eszközt; ha azt
+közben a PipeWire-on át az EasyEffects vagy a FluidSynth használja, az mpv
+„Device or resource busy” hibát kap és néma marad.
+
+**Megoldás (`audio_guard.py`):**
+- Film / sorozat módba váltás után a program megkeresi a HDMI-foglalókat, és
+  beállítás szerint (Beállítások → Hang) rákérdez (**Bezárás / Mindig zárd be
+  / Hagyd**), kérdés nélkül bezárja őket, vagy nem ellenőriz.
+- Az EasyEffects `easyeffects -q`-val lép ki, az indító parancsa az
+  állapotmappába (`film_closed_apps.json`) kerül; **Laptop módba váltáskor
+  visszaindul** (saját systemd scope-ban). Amit a felhasználó maga állított
+  le, azt nem indítja el. A FluidSynth `systemctl --user stop`-pal áll le, és
+  nem indul vissza.
+- A plasmoid (headless CLI) nem vár: Film módban egy leválasztott
+  `--film-audio-check` folyamat végzi az ellenőrzést és a kérdést.
+- Új parancs: `monitor-config --check-audio` (kilépőkód: 0 = szabad, 2 = foglalt).
+- Új mpv-szkript (Beállítások → Hang → „Az mpv szóljon, ha nincs hang”):
+  `~/.config/mpv/scripts/monitor-config-audio-check.lua` — hangkimenet-hiba
+  esetén az OSD-n kiírja, melyik program foglalja a kimenetet.
+
 ## 2026-12-11 — 1.8.0 (ThinkPad)
 
 ### Új: Profilok (Beállítások → Profilok), átvéve a LOQ ágról

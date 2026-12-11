@@ -54,6 +54,7 @@ from .app import (
 from .about import AboutDialog
 from .info_dialog import InfoDialog
 from .audio_switch import switch_audio_for_profile
+from .audio_guard import run_film_check, run_laptop_restore
 from .autodetect import detect_current_kscreen_setup, detect_saved_kscreen_setup
 from .command_utils import run_cmd
 from .kscreen_input import clear_kscreen_input_file, has_usable_kscreen_input
@@ -551,6 +552,7 @@ class MainWindow(QWidget):
                 self.sb_msg.setText(f"Aktuális állapot: {display_name}{_audio_route_suffix(name)}")
                 self._highlight_active_tile(name)
                 notify("Kijelző beállítva", "Profil alkalmazva (KScreen).", "normal", 4000, self.log_file)
+                self._after_profile_audio(name)
             else:
                 notify("Kijelző hiba", msg if isinstance(msg, str) else str(msg), "critical", 8000, self.log_file)
 
@@ -560,6 +562,19 @@ class MainWindow(QWidget):
             notify("Kijelző kivétel", str(e), "critical", 8000, self.log_file)
         finally:
             self._refresh_auto_button_text()
+
+    def _after_profile_audio(self, name: str):
+        """Film módban a HDMI-foglalók ellenőrzése (kérdéssel), Laptop módban
+        a Film módban bezárt programok (EasyEffects) visszaindítása."""
+        if name == PROFILE_LAPTOP:
+            run_laptop_restore(self.log_file)
+        elif name == PROFILE_ALL:
+            from .audio_guard_dialog import ask_film_holders
+
+            self.sb_msg.setText(self.sb_msg.text() + " · HDMI hang ellenőrzése…")
+            QApplication.processEvents()
+            run_film_check(lambda holders: ask_film_holders(self, holders), self.log_file)
+            self.sb_msg.setText(f"Aktuális állapot: {DISPLAY_NAMES.get(name, name)}{_audio_route_suffix(name)}")
 
     def auto_detect_and_apply(self):
         self._refresh_auto_button_text()

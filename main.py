@@ -89,6 +89,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
     group.add_argument(
+        "--check-audio",
+        action="store_true",
+        help="kiírja, mely programok foglalják a HDMI hangkimenetet "
+             "(kilépőkód: 0 = szabad, 2 = foglalt)",
+    )
+    group.add_argument(
+        "--film-audio-check",
+        action="store_true",
+        help=argparse.SUPPRESS,  # belső: a Film mód utáni háttér-ellenőrzés
+    )
+    group.add_argument(
         "--restart-shell",
         action="store_true",
         help="újraindítja a Plasma asztalt (ha beragadt vagy fekete lett)",
@@ -162,6 +173,16 @@ def main() -> int:
         from monitor_config.cli import print_current_status
 
         return print_current_status()
+
+    if args.check_audio:
+        from monitor_config.audio_guard import check_audio_cli
+
+        return check_audio_cli()
+
+    if args.film_audio_check:
+        from monitor_config.audio_guard_dialog import main as film_check_main
+
+        return film_check_main()
 
     if args.restart_shell:
         from monitor_config.cli import restart_shell_headless

@@ -49,6 +49,14 @@ MPV_OUTPUT = "mpv_output"
 # "auto" = a TV-nként mentett elrendezés, ennek híján TV felül.
 TV_DIRECTION = "tv_direction"
 
+# Film / sorozat módba váltáskor: mi legyen, ha egy program (pl. EasyEffects,
+# FluidSynth) foglalja a HDMI hangkimenetet (lásd audio_guard.py).
+# "ask" = rákérdez, "close" = magától bezárja, "off" = nem ellenőriz.
+FILM_HDMI_GUARD = "film_hdmi_guard"
+GUARD_ASK = "ask"
+GUARD_CLOSE = "close"
+GUARD_OFF = "off"
+
 ACTIVE_LOCATION = "active_location"
 DEFAULT_LOCATION = "Otthoni"
 
@@ -56,6 +64,7 @@ DEFAULT_LOCATION = "Otthoni"
 DEFAULTS = {
     RESTART_PLASMASHELL_AFTER_APPLY: True,
     THEME_MODE: "auto",
+    FILM_HDMI_GUARD: GUARD_ASK,
 }
 
 # Helyszínenként külön tárolt beállítások és alapértékeik.

@@ -106,6 +106,25 @@ def apply_choice(key: str) -> None:
     _write(_replace_block(_read(), _BLOCK_RE, BLOCK_START, BLOCK_END, lines))
 
 
+AUDIO_CHECK_SCRIPT_SRC = Path(__file__).resolve().parent / "assets" / "mpv" / "monitor-config-audio-check.lua"
+AUDIO_CHECK_SCRIPT = MPV_CONF.parent / "scripts" / AUDIO_CHECK_SCRIPT_SRC.name
+
+
+def audio_check_installed() -> bool:
+    """Telepítve van-e az mpv „nincs hang” figyelmeztető szkriptje."""
+    return AUDIO_CHECK_SCRIPT.exists()
+
+
+def set_audio_check(enabled: bool) -> None:
+    """Az mpv figyelmeztető szkript bemásolása az ~/.config/mpv/scripts/ alá,
+    illetve törlése onnan. (Bekapcsolt állapotban a frissebb változat felülírja.)"""
+    if enabled:
+        AUDIO_CHECK_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(AUDIO_CHECK_SCRIPT_SRC, AUDIO_CHECK_SCRIPT)
+    else:
+        AUDIO_CHECK_SCRIPT.unlink(missing_ok=True)
+
+
 def current_log() -> tuple[bool, bool]:
     """(napló be van kapcsolva, részletes hangnapló)."""
     m = _LOG_BLOCK_RE.search(_read())
