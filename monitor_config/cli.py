@@ -12,6 +12,7 @@ import sys
 
 from .app import build_kscreen_command, has_kscreen_doctor, run_sequence
 from .audio_switch import switch_audio_for_profile
+from .audio_guard import after_profile_applied_headless
 from .autodetect import detect_current_kscreen_setup
 from .command_utils import run_cmd
 from .config import DRY_RUN, LOG_FILE_PATH
@@ -119,6 +120,9 @@ def apply_profile_headless(name: str) -> int:
             restart_plasmashell_detached(logf)
 
         notify("Kijelző beállítva", "Profil alkalmazva (KScreen).", "normal", 4000, logf)
+        # Film mód: HDMI-foglalók ellenőrzése (leválasztott háttérfolyamatban),
+        # Laptop mód: a Film módban bezárt EasyEffects visszaindítása.
+        after_profile_applied_headless(name, logf)
         print("OK")
         return 0
     finally:

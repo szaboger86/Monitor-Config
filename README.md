@@ -183,6 +183,7 @@ monitor-config --list                           # a profilok rövid neve és le�
 monitor-config --status                         # a jelenlegi profil megjelenített neve (pl. „Laptop mód”)
 monitor-config --version                        # a telepített verziószám
 monitor-config --restart-shell                  # asztal-helyreállítás: csak a plasmashell újraindítása
+monitor-config --check-audio                    # ki foglalja a HDMI hangkimenetet (0 = szabad, 2 = foglalt)
 monitor-config --settings                       # csak a Beállítások ablak
 monitor-config --dry                            # tesztmód, a parancsok csak naplózódnak
 ```

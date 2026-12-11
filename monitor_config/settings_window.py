@@ -42,12 +42,18 @@ from .mpv_config import (
     MPV_LOG_PATH,
     apply_choice as apply_mpv_choice,
     apply_log as apply_mpv_log,
+    audio_check_installed,
     current_choice as current_mpv_choice,
+    set_audio_check,
     current_log as current_mpv_log,
 )
 from .dialog_style import RadioChoice
 from .layouts import DIRECTIONS
 from .settings import (
+    FILM_HDMI_GUARD,
+    GUARD_ASK,
+    GUARD_CLOSE,
+    GUARD_OFF,
     MPV_OUTPUT,
     RESTART_PLASMASHELL_AFTER_APPLY,
     SETTINGS_PATH,
@@ -453,7 +459,67 @@ class SettingsWindow(QMainWindow):
         hint.setObjectName("hint")
         hint.setWordWrap(True)
         lay.addWidget(hint)
+
+        lay.addSpacing(10)
+        caption = QLabel("Foglalt HDMI hangkimenet Film / sorozat módban")
+        caption.setObjectName("sectionTitle")
+        lay.addWidget(caption)
+
+        self.guard_group = QButtonGroup(self)
+        current = get_setting(FILM_HDMI_GUARD)
+        for mode, text in (
+            (GUARD_ASK, "Kérdezzen rá, bezárja-e a foglaló programokat"),
+            (GUARD_CLOSE, "Zárja be őket kérdés nélkül (értesítést küld)"),
+            (GUARD_OFF, "Ne ellenőrizze"),
+        ):
+            radio = QRadioButton(text)
+            radio.setChecked(current == mode)
+            radio.toggled.connect(
+                lambda checked, m=mode: checked and self._on_guard_changed(m)
+            )
+            self.guard_group.addButton(radio)
+            lay.addWidget(radio)
+
+        guard_hint = QLabel(
+            "Film / sorozat módba váltás után a program megnézi, használja-e más "
+            "(pl. EasyEffects, FluidSynth) a HDMI hangkimenetet, mert akkor az mpv "
+            "hang nélkül maradhat. Az itt bezárt EasyEffects Laptop módba "
+            "váltáskor magától visszaindul; a FluidSynth nem."
+        )
+        guard_hint.setObjectName("hint")
+        guard_hint.setWordWrap(True)
+        lay.addWidget(guard_hint)
+
+        lay.addSpacing(6)
+        self.chk_mpv_check = QCheckBox("Az mpv szóljon, ha nincs hang (foglalt hangkimenet)")
+        self.chk_mpv_check.setChecked(audio_check_installed())
+        self.chk_mpv_check.toggled.connect(self._on_mpv_check_toggled)
+        lay.addWidget(self.chk_mpv_check)
+
+        check_hint = QLabel(
+            "Egy kis mpv-szkriptet másol ide: ~/.config/mpv/scripts/"
+            "monitor-config-audio-check.lua. Ha az mpv nem tudja megnyitni a "
+            "hangkimenetet, a képernyőn kiírja, melyik program foglalja."
+        )
+        check_hint.setObjectName("hint")
+        check_hint.setWordWrap(True)
+        lay.addWidget(check_hint)
         return page
+
+    def _on_guard_changed(self, mode: str):
+        try:
+            set_setting(FILM_HDMI_GUARD, mode)
+            log(self.log_file, f"[SETTINGS] film_hdmi_guard={mode!r}")
+        except OSError as e:
+            self.statusBar().showMessage(f"Mentés sikertelen: {e}", 6000)
+
+    def _on_mpv_check_toggled(self, checked: bool):
+        try:
+            set_audio_check(checked)
+            log(self.log_file, f"[SETTINGS] mpv audio-check szkript={'be' if checked else 'ki'}")
+        except OSError as e:
+            log(self.log_file, f"[SETTINGS] mpv szkript írása sikertelen: {e!r}")
+            self.statusBar().showMessage(f"Mentés sikertelen: {e}", 6000)
 
     def _on_mpv_changed(self, _index: int):
         key = self.combo_mpv.currentData() or ""
