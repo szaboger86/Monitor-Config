@@ -61,7 +61,7 @@ from .log_utils import log, log_open
 from .notifications import init_notifications, notify
 from .plasma_utils import restart_plasmashell_detached
 from .profiles import INACTIVE_PROFILES, KSCREEN_PROFILES, PROFILE_ALL, PROFILE_LAPTOP, PROFILE_LAPTOP_SOUNDBAR, is_profile_active
-from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_setting
+from .settings import RESTART_PLASMASHELL_AFTER_APPLY, get_active_location, get_setting
 from .settings_window import SettingsWindow
 from .setup_dialog import KScreenFirstRunDialog
 from .theme import init_theme
@@ -334,6 +334,11 @@ class MainWindow(QWidget):
             info_btn.setText("ℹ")
         info_btn.clicked.connect(self.show_info)
 
+        self.location_tag = QLabel()
+        self.location_tag.setObjectName("locationTag")
+        self.location_tag.setToolTip("Aktív profil (Beállítások → Profilok)")
+        self._refresh_location_tag()
+
         tips_btn = QPushButton()
         tips_btn.setFlat(True)
         tips_btn.setToolTip("Tippek")
@@ -364,6 +369,7 @@ class MainWindow(QWidget):
         settings_btn.clicked.connect(self.open_settings)
 
         titlebar.addWidget(title_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
+        titlebar.addWidget(self.location_tag, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(self.origin_tag, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         titlebar.addWidget(info_btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -630,9 +636,23 @@ class MainWindow(QWidget):
     def open_settings(self):
         if self.settings_window is None:
             self.settings_window = SettingsWindow(self.log_file, parent=self)
+            self.settings_window.location_changed.connect(lambda _name: self._on_location_changed())
         self.settings_window.show()
         self.settings_window.raise_()
         self.settings_window.activateWindow()
+
+    def _refresh_location_tag(self):
+        self.location_tag.setText(f"📍 {get_active_location()}")
+
+    def _on_location_changed(self):
+        # A profil-függő beállítások (pl. Soundbar keresése) a gombok
+        # állapotát is érinthetik, ezért azokat is frissítjük.
+        self._refresh_location_tag()
+        try:
+            self.reload()
+            self._refresh_auto_button_text()
+        except Exception as e:
+            log(self.log_file, f"[LOCATION] gombfrissítés sikertelen: {e!r}")
 
     def open_troubleshoot(self):
         if self.troubleshoot_window is None:

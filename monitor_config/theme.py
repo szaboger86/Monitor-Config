@@ -112,6 +112,7 @@ def status_color(name: str) -> str:
 _QSS_TEMPLATE = """
 QLabel#windowTitle  { font-size: 15px; font-weight: 600; }
 QLabel#originTag    { color: @muted@; font-size: 10.5px; }
+QLabel#locationTag  { color: @accent@; font-size: 11px; font-weight: 600; }
 QLabel#sectionTitle { font-weight: 600; }
 QLabel#hint, QLabel#mutedLabel { color: @muted@; font-size: 11px; }
 

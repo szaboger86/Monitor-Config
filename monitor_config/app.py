@@ -29,6 +29,8 @@ from .kscreen_input import (
     get_saved_kscreen_state,
     parse_kscreen_text,
 )
+from .settings import TV_DIRECTION, USE_SOUNDBAR, get_setting
+from .layouts import directional_positions, saved_positions
 from .profiles import (
     INACTIVE_PROFILES,
     KSCREEN_PROFILES,
@@ -66,6 +68,12 @@ def _pick_target_mode(output: KScreenOutput) -> tuple[str, int, int]:
     return mode.mode_id, width, height
 
 
+def _logical_size(output: KScreenOutput, width: int, height: int) -> tuple[int, int]:
+    """A kimenet logikai (skálázás utáni) mérete — a KScreen pozíciói ebben számolnak."""
+    scale = output.scale or 1.0
+    return round(width / scale), round(height / scale)
+
+
 def classify_live_outputs(live_state):
     """
     A laptop/tv/soundbar szerepeket a JELENLEG ÉLŐ KScreen állapotból azonosítja,
@@ -89,6 +97,12 @@ def classify_live_outputs(live_state):
     laptop = panels[0]
     external = [output for output in connected if not output.is_panel]
     ranked = sorted(external, key=_max_mode_area, reverse=True)
+
+    if not get_setting(USE_SOUNDBAR):
+        # Soundbar-keresés kikapcsolva: a legnagyobb felbontású külső
+        # kimenet a TV, soundbar nincs (a többi külső kimenet kikapcsol).
+        tv = ranked[0] if ranked else None
+        return laptop, tv, None, connected
 
     tv = ranked[0] if len(ranked) >= 2 else None
     soundbar = ranked[1] if len(ranked) >= 2 else (ranked[0] if len(ranked) == 1 else None)
@@ -119,7 +133,7 @@ def _classify_saved_outputs():
         reverse=True,
     )
     tv = ranked[0] if ranked else None
-    soundbar = ranked[1] if len(ranked) > 1 else None
+    soundbar = ranked[1] if len(ranked) > 1 and get_setting(USE_SOUNDBAR) else None
     return laptop, tv, soundbar, connected
 
 
@@ -165,9 +179,11 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
             raise RuntimeError("Nem található külön Soundbar-kimenet.")
         enabled = [laptop, soundbar]
     else:
-        if tv is None or soundbar is None:
+        if tv is None:
+            raise RuntimeError("Nem található TV-kimenet (csak a laptop kijelzője csatlakozik).")
+        if soundbar is None and get_setting(USE_SOUNDBAR):
             raise RuntimeError("Nem található külön TV- és Soundbar-kimenet.")
-        enabled = [laptop, soundbar, tv]
+        enabled = [laptop, tv] + ([soundbar] if soundbar is not None else [])
 
     # A célmódokat (és azok WxH felbontását) még a pozíciószámítás előtt
     # meghatározzuk — a pozíciók a TÉNYLEGES célfelbontásból számolnak,
@@ -188,15 +204,48 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
         }
     else:
         _, tv_w, tv_h = target_modes[tv.name]
-        _, laptop_w, _ = target_modes[laptop.name]
+        _, laptop_w, laptop_h = target_modes[laptop.name]
+        # A KScreen pozíciói logikai (skálázás utáni) méretben számolnak.
+        tv_w, tv_h = _logical_size(tv, tv_w, tv_h)
+        laptop_w, laptop_h = _logical_size(laptop, laptop_w, laptop_h)
         laptop_pos = ((tv_w - laptop_w) // 2, tv_h)
+        tv_pos = (0, 0)
+
+        # Ha a "Kijelzők elrendezése" ablakban mentve van elrendezés ehhez a
+        # TV-hez, az felülírja az alapértelmezettet (TV felül, laptop alatta).
+        # Az aktív profil rögzített iránya (Beállítások → Elrendezés) az
+        # elsődleges: TV-típustól független, így bármelyik profil bárhol
+        # kipróbálható. "auto" esetén a TV-nként mentett elrendezés él.
+        direction = get_setting(TV_DIRECTION)
+        fixed = directional_positions(direction, (laptop_w, laptop_h), (tv_w, tv_h))
+        saved = None
+        if fixed is None:
+            saved = saved_positions(
+                laptop,
+                tv,
+                {laptop.name: (laptop_w, laptop_h), tv.name: (tv_w, tv_h)},
+            )
+        if fixed is not None:
+            if logf:
+                log(logf, f"[LAYOUT] profil szerinti irány: {direction} -> {fixed}")
+            tv_pos = fixed["tv"]
+            laptop_pos = fixed["laptop"]
+        elif saved is not None:
+            if logf:
+                log(logf, f"[LAYOUT] mentett elrendezés használva: {saved}")
+            tv_pos = saved[tv.name]
+            laptop_pos = saved[laptop.name]
+        elif logf:
+            log(logf, "[LAYOUT] nincs (érvényes) mentett elrendezés, alapértelmezett: TV felül, laptop alatta")
+
         # A soundbar (ál-kijelző, csak audio-útvonalhoz kell) a laptopra
         # pozícionálva — a pontos hely vizuálisan nem számít.
         positions = {
-            tv.name: (0, 0),
+            tv.name: tv_pos,
             laptop.name: laptop_pos,
-            soundbar.name: laptop_pos,
         }
+        if soundbar is not None:
+            positions[soundbar.name] = laptop_pos
 
     enabled_names = {output.name for output in enabled}
 
@@ -230,7 +279,6 @@ def build_kscreen_command(profile_name: str, logf=None) -> tuple[str | None, str
                 f"output.{output.output_id}.enable",
                 f"output.{output.output_id}.mode.{mode_id}",
                 f"output.{output.output_id}.position.{x},{y}",
-                f"output.{output.output_id}.scale.1",
             ]
         )
         if output.name == laptop.name:
