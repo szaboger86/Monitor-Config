@@ -7,6 +7,20 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-11 — 1.5.2 (LOQ)
+
+### Hiba: a deb egy megszűnt APT-forrást telepített, `apt update` 404-es hibával
+
+**Ok:** a csomag (`packaging/deb/root/`) tartalmazta az
+`/etc/apt/sources.list.d/monitor-config-loq.sources` fájlt és a hozzá tartozó
+kulcsot (`/usr/share/keyrings/monitor-config-archive-keyring.gpg`). A
+`szabogergely26.github.io/Kijelzo` tároló már nem létezik, így minden új
+telepítés után az `apt update` `404 Not Found` hibát adott.
+
+**Javítás:** mindkét fájl törölve a csomagból. A csomag többé nem ír az
+`/etc/apt` alá. (A `.github/workflows/publish-apt-repo.yml` a forrásban még
+megvan, de a régi `Lenovo-LOQ` ágra triggerel, így nem fut.)
+
 ## 2026-12-11 — 1.5.1 (LOQ)
 
 Csak verziószám-igazítás: a main ágon ekkor került át a Wayland-ikon javítás
