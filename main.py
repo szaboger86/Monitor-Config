@@ -1,5 +1,9 @@
 #!/usr/bin/python3
 
+##################
+# Lenovo-LOQ ág
+##################
+
 import argparse
 import sys
 
