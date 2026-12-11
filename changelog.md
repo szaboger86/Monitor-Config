@@ -4,22 +4,22 @@ Ez a fájl a projektben előforduló nehezebben visszakereshető hibákat,
 azok okát és a javításukat gyűjti, dátum szerint, hogy később (vagy más
 projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
-## 2026-12-11 — 1.5.0 (LOQ, szerkeszthető Tippek; verziószám a telepített 1.5.0-hoz igazítva)
 
-### Új: a Tippek szerkeszthetők (formázó eszköztáras szerkesztő)
 
-A tippek gépenként külön élnek: `~/.config/monitor-config/tippek/` (első
-megnyitáskor a mellékelt tippek átmásolódnak), így a ThinkPaden és a LOQ-n
-más-más tippek lehetnek. A Tippek ablakban: **Szerkesztés**, **Új tipp**,
-**Törlés**, **Mellékeltek visszaállítása** (csak a hiányzókat másolja vissza,
-a szerkesztetteket nem írja felül). Az eszköztár: félkövér, dőlt, aláhúzott,
-kód, Cím / Alcím / Szöveg, felsorolás, számozott lista, link, formázás törlése.
-A mentés tiszta HTML-t ír (`<h1>`, `<p>`, `<b>`…), nem a Qt saját kimenetét,
-így a `tippek/stilus.css` megjelenése és a kézi szerkesztés is megmarad.
-A tipp címe az első „Cím” sor; a fájlnév előtagja adja a sorrendet.
 
-**Verziószám:** a LOQ-on telepített változat 1.5.0, ezért a forrás is ezt
-mutatja (korábban 0.4.0 ezen az ágon).
+## 2026-12-11 — 1.5.2 (LOQ)
+
+### Hiba: a deb egy megszűnt APT-forrást telepített, `apt update` 404-es hibával
+
+**Ok:** a csomag (`packaging/deb/root/`) tartalmazta az
+`/etc/apt/sources.list.d/monitor-config-loq.sources` fájlt és a hozzá tartozó
+kulcsot (`/usr/share/keyrings/monitor-config-archive-keyring.gpg`). A
+`szabogergely26.github.io/Kijelzo` tároló már nem létezik, így minden új
+telepítés után az `apt update` `404 Not Found` hibát adott.
+
+**Javítás:** mindkét fájl törölve a csomagból. A csomag többé nem ír az
+`/etc/apt` alá. (A `.github/workflows/publish-apt-repo.yml` a forrásban még
+megvan, de a régi `Lenovo-LOQ` ágra triggerel, így nem fut.)
 
 ## 2026-12-11 — 1.5.1 (LOQ)
 
@@ -36,6 +36,23 @@ példányban `monitor-config-preview` (`version_info.DESKTOP_FILE_NAME`). Az abl
 ikonja a `.desktop` ikonjára (`preferences-desktop-display`) igazítva.
 Forrásból (nem telepítve) futtatva az ikon csak telepített
 `monitor-config.desktop` esetén jön. A dev ágról átemelve (0.4.1).
+
+## 2026-12-11 — 1.5.0 (LOQ, szerkeszthető Tippek; verziószám a telepített 1.5.0-hoz igazítva)
+
+### Új: a Tippek szerkeszthetők (formázó eszköztáras szerkesztő)
+
+A tippek gépenként külön élnek: `~/.config/monitor-config/tippek/` (első
+megnyitáskor a mellékelt tippek átmásolódnak), így a ThinkPaden és a LOQ-n
+más-más tippek lehetnek. A Tippek ablakban: **Szerkesztés**, **Új tipp**,
+**Törlés**, **Mellékeltek visszaállítása** (csak a hiányzókat másolja vissza,
+a szerkesztetteket nem írja felül). Az eszköztár: félkövér, dőlt, aláhúzott,
+kód, Cím / Alcím / Szöveg, felsorolás, számozott lista, link, formázás törlése.
+A mentés tiszta HTML-t ír (`<h1>`, `<p>`, `<b>`…), nem a Qt saját kimenetét,
+így a `tippek/stilus.css` megjelenése és a kézi szerkesztés is megmarad.
+A tipp címe az első „Cím” sor; a fájlnév előtagja adja a sorrendet.
+
+**Verziószám:** a LOQ-on telepített változat 1.5.0, ezért a forrás is ezt
+mutatja (korábban 0.4.0 ezen az ágon).
 
 ## 2026-12-11 — 0.4.0 (LOQ, a telepített ThinkPad-vonal Tippek és Profilok megoldásának átvétele)
 
