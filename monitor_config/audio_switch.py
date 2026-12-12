@@ -17,10 +17,16 @@ from .log_utils import log
 from .settings import USE_SOUNDBAR, get_setting
 
 
-# A soundbar HDMI/DP hangeszközét ezekkel a kulcsszavakkal azonosítjuk a
-# `pactl list sinks` kimenetében (Name és Description mezők, kisbetűsítve
-# összehasonlítva) — gépfüggetlen, mert magára a fizikai soundbar-eszközre
-# illeszkedik, nem egy adott laptop PCI-címére.
+# A HDMI/DP sink neve (és a WirePlumber-átnevezés utáni felirata) csak a
+# GPU csatlakozóját jelöli, nem azt, ami rajta van: ugyanaz a sink otthon a
+# soundbar, máshol a TV. A ténylegesen csatlakoztatott eszköz nevét (az ELD-ből)
+# a hangkártya aktív portja adja (`pactl list cards`, port-tulajdonság
+# `device.product.name`, pl. "LG TV SSCR2") — a soundbart erre illesztjük.
+SOUNDBAR_DEVICE_KEYWORDS = ("harman", "citation", "soundbar")
+
+# Régi, felirat-alapú illesztés: csak akkor használjuk, ha a porton nincs
+# eszköznév (ELD nem érvényes), illetve a beépített hangszóró keresésénél
+# kizárásra (minden HDMI-sinket kizár).
 SOUNDBAR_KEYWORDS = ("harman", "soundbar", "hdmi")
 
 # A TV HDMI/DP hangeszköze (soundbar-keresés kikapcsolt állapotában).
@@ -58,6 +64,147 @@ def _list_sinks(logf=None):
             sinks.append((name, m.group(1).strip()))
             name = None
     return sinks
+
+
+def _parse_blocks(text, header_re):
+    """A `pactl list sinks|cards` kimenetét blokkokra (sorlistákra) bontja."""
+    blocks, current = [], None
+    for line in text.splitlines():
+        if re.match(header_re, line):
+            current = []
+            blocks.append(current)
+        elif current is not None:
+            current.append(line)
+    return blocks
+
+
+def _prop(lines, key):
+    for line in lines:
+        m = re.match(r'\s*' + re.escape(key) + r'\s*=\s*"(.*)"\s*$', line)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _card_port_devices(logf=None):
+    """{(bus_path, port_name): eszköznév} a `pactl list cards` kimenetéből.
+
+    Az eszköznév a porton csatlakoztatott kijelző/soundbar saját neve (ELD),
+    csak a ténylegesen csatlakoztatott portokon van kitöltve.
+    """
+    # A (hosszú) kimenetet nem naplózzuk, csak a hibát.
+    rc, out, err = run_cmd("env LC_ALL=C pactl list cards")
+    if rc != 0:
+        log(logf, "[AUDIO] 'pactl list cards' sikertelen:", err.strip())
+        return {}
+    result = {}
+    for block in _parse_blocks(out, r"^Card #"):
+        bus_path = ""
+        port = None
+        in_ports = False
+        for line in block:
+            if not in_ports:
+                m = re.match(r'\s*device\.bus_path\s*=\s*"(.*)"', line)
+                if m and not bus_path:
+                    bus_path = m.group(1)
+                if re.match(r"^\tPorts:\s*$", line):
+                    in_ports = True
+                continue
+            if re.match(r"^\t\S", line):  # a Ports szakasz vége
+                break
+            m = re.match(r"^\t\t(\S+): ", line)
+            if m:
+                port = m.group(1)
+                continue
+            m = re.match(r'\s*device\.product\.name\s*=\s*"(.*)"', line)
+            if m and port and bus_path:
+                result[(bus_path, port)] = m.group(1).strip()
+    return result
+
+
+def list_output_devices(logf=None):
+    """A hardveres hangkimenetek, a ténylegesen csatlakoztatott eszközzel.
+
+    [{"name", "description", "state", "port", "connected"}, ...], ahol a
+    "connected" a port eszközneve (pl. "LG TV SSCR2"), vagy "" ha nem ismert.
+    """
+    rc, out, err = run_cmd("env LC_ALL=C pactl list sinks")
+    if rc != 0:
+        log(logf, "[AUDIO] 'pactl list sinks' sikertelen:", err.strip())
+        return []
+    ports = _card_port_devices(logf)
+    devices = []
+    for block in _parse_blocks(out, r"^Sink #"):
+        info = {"name": "", "description": "", "state": "", "port": "", "connected": ""}
+        for line in block:
+            for key, field in (("Name", "name"), ("Description", "description"),
+                               ("State", "state"), ("Active Port", "port")):
+                m = re.match(r"^\t" + key + r":\s*(.*)$", line)
+                if m:
+                    info[field] = m.group(1).strip()
+        if not info["name"] or info["name"] == EASYEFFECTS_SINK:
+            continue
+        bus_path = _prop(block, "device.bus_path")
+        info["connected"] = ports.get((bus_path, info["port"]), "")
+        devices.append(info)
+    return devices
+
+
+def _is_hdmi(dev):
+    haystack = f"{dev['name']} {dev['port']}".lower()
+    return any(k in haystack for k in TV_KEYWORDS)
+
+
+def _is_soundbar(dev):
+    if dev["connected"]:
+        return any(k in dev["connected"].lower() for k in SOUNDBAR_DEVICE_KEYWORDS)
+    # Nincs eszköznév a porton: a felirat alapján döntünk (régi viselkedés,
+    # a puszta "hdmi" szó nélkül).
+    haystack = f"{dev['name']} {dev['description']}".lower()
+    return any(k in haystack for k in SOUNDBAR_DEVICE_KEYWORDS)
+
+
+def find_soundbar_sink(logf=None):
+    for dev in list_output_devices(logf):
+        if _is_hdmi(dev) and _is_soundbar(dev):
+            return dev
+    return None
+
+
+def find_tv_sink(logf=None):
+    """HDMI/DP sink, amin nem a soundbar van; a csatlakoztatott eszközzel bírók előnyben."""
+    candidates = [d for d in list_output_devices(logf) if _is_hdmi(d) and not _is_soundbar(d)]
+    candidates.sort(key=lambda d: d["connected"] == "")
+    return candidates[0] if candidates else None
+
+
+def device_label(dev) -> str:
+    """Emberi név egy hangkimenethez: a csatlakoztatott eszköz, ha ismert."""
+    if dev is None:
+        return "ismeretlen"
+    if dev["connected"]:
+        return f"{dev['connected']} (HDMI)" if _is_hdmi(dev) else dev["connected"]
+    return dev["description"] or dev["name"]
+
+
+def describe_outputs(logf=None) -> list[str]:
+    """Diagnosztikai sorok: sink → ténylegesen csatlakoztatott eszköz."""
+    rc, default, _err = run_cmd("pactl get-default-sink", logf)
+    default = default.strip() if rc == 0 else ""
+    lines = []
+    for dev in list_output_devices(logf):
+        role = ""
+        if _is_hdmi(dev):
+            role = "soundbar" if _is_soundbar(dev) else ("TV / kijelző" if dev["connected"] else "nincs eszköz / ismeretlen")
+        mark = "  ← alapértelmezett" if dev["name"] == default else ""
+        lines.append(
+            f"{dev['name']} [{dev['state'] or '?'}]\n"
+            f"    felirat: {dev['description']}  ·  csatlakoztatva: "
+            f"{dev['connected'] or '—'}{'  ·  szerep: ' + role if role else ''}{mark}"
+        )
+    if default == EASYEFFECTS_SINK:
+        lines.append("Alapértelmezett: easyeffects_sink (az Easy Effects a fenti kimenetek egyikére vezet)")
+    return lines
 
 
 def _alsa_device_names(logf=None):
@@ -139,23 +286,29 @@ def switch_audio_for_profile(profile, logf=None) -> None:
 
         profile_enabled_roles = profile.get("enabled_roles", ())
         use_soundbar = get_setting(USE_SOUNDBAR)
-        if "tv" in profile_enabled_roles and not use_soundbar:
-            # Soundbar nélkül: a hang a TV HDMI-kimenetére megy.
-            target = None
-            deadline = time.monotonic() + TV_SINK_WAIT_SECONDS
-            while True:
-                target = _find_sink(TV_KEYWORDS, exclude_keywords=(), logf=logf)
-                if target is not None or time.monotonic() >= deadline:
-                    break
-                time.sleep(1)
-            if target is None:
-                log(logf, "[AUDIO] Nem található TV (HDMI) hangkimenet, hangváltás kihagyva.")
-                return
-        elif "soundbar" in profile_enabled_roles and use_soundbar:
-            target = _find_sink(SOUNDBAR_KEYWORDS, exclude_keywords=(), logf=logf)
-            if target is None:
+        target_dev = None
+        if "soundbar" in profile_enabled_roles and use_soundbar:
+            target_dev = find_soundbar_sink(logf)
+            if target_dev is None and "tv" not in profile_enabled_roles:
                 log(logf, "[AUDIO] Nem található soundbar-sink, hangváltás kihagyva.")
                 return
+            if target_dev is None:
+                log(logf, "[AUDIO] Nincs soundbar csatlakoztatva, a hang a TV-re megy.")
+        if target_dev is None and "tv" in profile_enabled_roles:
+            # Soundbar nélkül (vagy ha nincs csatlakoztatva): a TV HDMI-kimenete.
+            # A HDMI hangeszköz a kimenet bekapcsolása után késve jelenik meg.
+            deadline = time.monotonic() + TV_SINK_WAIT_SECONDS
+            while True:
+                target_dev = find_tv_sink(logf)
+                if target_dev is not None or time.monotonic() >= deadline:
+                    break
+                time.sleep(1)
+            if target_dev is None:
+                log(logf, "[AUDIO] Nem található TV (HDMI) hangkimenet, hangváltás kihagyva.")
+                return
+        if target_dev is not None:
+            target = target_dev["name"]
+            log(logf, f"[AUDIO] Cél: {device_label(target_dev)} — felirat: {target_dev['description']!r}")
         else:
             target = _find_sink(LAPTOP_KEYWORDS, exclude_keywords=SOUNDBAR_KEYWORDS, logf=logf)
             if target is None:

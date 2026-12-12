@@ -171,5 +171,10 @@ def run_diagnostics_cli() -> int:
             print(f"(HIBA, kilépőkód: {rc})")
             failed += 1
 
+    from .audio_switch import describe_outputs
+    print("\n### Hangkimenetek – ténylegesen csatlakoztatott eszköz")
+    for line in describe_outputs() or ["(nincs adat)"]:
+        print(line)
+
     print(f"\n=== Kész – {len(DIAGNOSTIC_COMMANDS) - failed}/{len(DIAGNOSTIC_COMMANDS)} parancs sikeres ===")
     return 0 if failed == 0 else 1

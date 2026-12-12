@@ -19,6 +19,8 @@ PlasmoidItem {
     property string hdmiState: i18n("N/A")
     property string soundbarState: i18n("N/A")
     property string soundbarSinkName: ""
+    // sink neve -> emberi név (a HDMI-porton ténylegesen csatlakoztatott eszköz)
+    property var sinkLabels: ({})
     property string defaultSink: ""
     readonly property bool soundbarIsDefault: soundbarSinkName !== "" && soundbarSinkName === defaultSink
 
@@ -29,14 +31,16 @@ PlasmoidItem {
     // Wayland alatt nincs xrandr-kép a kimenetekről — a KScreen állapotát kérdezzük le.
     readonly property string cmdHdmi: "kscreen-doctor -o"
     // LC_ALL=C: a mezőnevek (Name/Description/State) ne legyenek lokalizálva.
-    readonly property string cmdSoundbar: "env LC_ALL=C pactl list sinks"
+    // A kártyák portjairól derül ki, mi van ténylegesen a HDMI-n (ELD-név,
+    // pl. "LG TV SSCR2") — a sink felirata csak a GPU csatlakozóját jelöli.
+    readonly property string cmdSoundbar: "bash -c \"export LC_ALL=C; pactl list sinks; echo @@CARDS@@; pactl list cards\""
     // A Laptop mód nem vált hangkimenetet, ezért azt is mutatjuk, hogy a
     // Soundbar-e az alapértelmezett kimenet (hová megy ténylegesen a hang).
     readonly property string cmdDefaultSink: "pactl get-default-sink"
 
-    // Ugyanazok a kulcsszavak, mint az audio_switch.py SOUNDBAR_KEYWORDS-ében —
-    // a Name és Description mezőkre illesztve, kisbetűsítve.
-    readonly property var soundbarKeywords: ["harman", "soundbar", "hdmi"]
+    // Ugyanazok a kulcsszavak, mint az audio_switch.py SOUNDBAR_DEVICE_KEYWORDS-ében —
+    // a port eszköznevére illesztve (ha az nincs, a sink feliratára), kisbetűsítve.
+    readonly property var soundbarKeywords: ["harman", "citation", "soundbar"]
 
     // A tényleges kijelző-profilváltást a telepített monitor-config végzi,
     // a widget csak meghívja azt --apply-jal — a kapcsolási logika ott marad egy helyen.
@@ -109,29 +113,78 @@ PlasmoidItem {
         return i18n("Lecsatlakoztatva");
     }
 
+    // {"<bus_path>|<port>": "<eszköznév>"} a `pactl list cards` kimenetéből.
+    function parseCardPorts(text) {
+        const result = {};
+        for (const block of text.split(/^Card #/m).slice(1)) {
+            const bus = (block.match(/device\.bus_path = "([^"]*)"/) || [])[1] || "";
+            const lines = block.split("\n");
+            let inPorts = false;
+            let port = "";
+            for (const line of lines) {
+                if (!inPorts) {
+                    if (/^\tPorts:\s*$/.test(line))
+                        inPorts = true;
+                    continue;
+                }
+                if (/^\t\S/.test(line))
+                    break;
+                const pm = line.match(/^\t\t(\S+): /);
+                if (pm) {
+                    port = pm[1];
+                    continue;
+                }
+                const nm = line.match(/device\.product\.name = "(.*)"/);
+                if (nm && port && bus)
+                    result[bus + "|" + port] = nm[1].trim();
+            }
+        }
+        return result;
+    }
+
     function parseSoundbarState(text) {
-        const blocks = text.split(/^Sink #/m).slice(1);
+        const parts = text.split("@@CARDS@@");
+        const ports = parseCardPorts(parts[1] || "");
+        const blocks = parts[0].split(/^Sink #/m).slice(1);
+        const labels = {};
+        let soundbar = null;
 
         for (const block of blocks) {
-            const name = (block.match(/^\s*Name:\s*(.+)$/m) || [])[1] || "";
-            const description = (block.match(/^\s*Description:\s*(.+)$/m) || [])[1] || "";
-            const haystack = (name + " " + description).toLowerCase();
-            if (!soundbarKeywords.some(k => haystack.indexOf(k) !== -1))
+            const name = ((block.match(/^\s*Name:\s*(.+)$/m) || [])[1] || "").trim();
+            if (name === "" || name === "easyeffects_sink")
                 continue;
+            const description = ((block.match(/^\s*Description:\s*(.+)$/m) || [])[1] || "").trim();
+            const port = ((block.match(/^\s*Active Port:\s*(\S+)/m) || [])[1] || "");
+            const bus = (block.match(/device\.bus_path = "([^"]*)"/) || [])[1] || "";
+            const connected = ports[bus + "|" + port] || "";
+            const isHdmi = /hdmi|displayport/.test((name + " " + port).toLowerCase());
+            const haystack = (connected !== "" ? connected : name + " " + description).toLowerCase();
+            const isSoundbar = isHdmi && soundbarKeywords.some(k => haystack.indexOf(k) !== -1);
 
-            soundbarSinkName = name.trim();
-            const state = ((block.match(/^\s*State:\s*(\S+)/m) || [])[1] || "").toUpperCase();
-            if (state === "RUNNING")
-                return i18n("Aktív (lejátszás)");
-            if (state === "IDLE")
-                return i18n("Üresjárat");
-            if (state === "SUSPENDED")
-                return i18n("Felfüggesztve");
-            return state === "" ? i18n("ismeretlen") : state;
+            labels[name] = connected !== ""
+                ? (isHdmi ? connected + " (HDMI)" : connected)
+                : description;
+            if (isSoundbar && soundbar === null) {
+                soundbar = {
+                    name: name,
+                    state: ((block.match(/^\s*State:\s*(\S+)/m) || [])[1] || "").toUpperCase()
+                };
+            }
         }
 
-        soundbarSinkName = "";
-        return i18n("Nem elérhető");
+        sinkLabels = labels;
+        if (soundbar === null) {
+            soundbarSinkName = "";
+            return i18n("Nincs csatlakoztatva");
+        }
+        soundbarSinkName = soundbar.name;
+        if (soundbar.state === "RUNNING")
+            return i18n("Aktív (lejátszás)");
+        if (soundbar.state === "IDLE")
+            return i18n("Üresjárat");
+        if (soundbar.state === "SUSPENDED")
+            return i18n("Felfüggesztve");
+        return soundbar.state === "" ? i18n("ismeretlen") : soundbar.state;
     }
 
     Plasma5Support.DataSource {
@@ -405,9 +458,8 @@ PlasmoidItem {
             QQC2.Label {
                 text: root.defaultSink === ""
                     ? i18n("N/A")
-                    : root.soundbarIsDefault ? i18n("Soundbar")
-                    : root.defaultSink.indexOf("analog") !== -1 ? i18n("Beépített hangszóró")
-                    : root.defaultSink
+                    : root.defaultSink === "easyeffects_sink" ? i18n("Easy Effects")
+                    : root.sinkLabels[root.defaultSink] || root.defaultSink
             }
         }
 

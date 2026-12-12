@@ -1,0 +1,12 @@
+<h1>A HDMI hangkimenet neve nem azt mutatja, ami csatlakoztatva van</h1>
+<p>A hangerőszabályzóban a HDMI kimenet „Harman Kardon Soundbar” néven látszik akkor is, ha épp a TV van a gépre kötve, és a hang a TV-ből szól.</p>
+<h2>Miért?</h2>
+<p>A nevet egy WirePlumber-szabály adja (<code>~/.config/wireplumber/wireplumber.conf.d/00-plasma-pa.conf</code>), amit a Plasma hangbeállítása ír, amikor ott átnevezünk egy eszközt. Ez a szabály a videókártya <b>csatlakozóját</b> nevezi el (<code>alsa_output.pci-0000_01_00.1.hdmi-stereo</code>), nem a rajta lévő eszközt. Otthon azon a csatlakozón a soundbar van, máshol a TV.</p>
+<h2>Mit mutat a program?</h2>
+<ul>
+<li>A Monitor-Config és a widget a HDMI-csatlakozón <b>ténylegesen jelen lévő eszköz nevét</b> mutatja (pl. <i>LG TV SSCR2 (HDMI)</i>), és a soundbart is e név alapján ismeri fel.</li>
+<li>Film módban, ha nincs soundbar csatlakoztatva, a hang a TV-re megy.</li>
+<li>A Hibaelhárítás → Diagnosztika „Hangkimenetek – ténylegesen csatlakoztatott eszköz” része kiírja, melyik sinken mi van.</li>
+</ul>
+<h2>Ha zavar a hangerőszabályzóban látható név</h2>
+<p>Rendszerbeállítások → Hang: nevezd át a HDMI kimenetet semleges névre (pl. „HDMI hang”), vagy töröld a fenti fájlból a két <code>hdmi-stereo</code> szabályt, majd: <code>systemctl --user restart wireplumber</code></p>

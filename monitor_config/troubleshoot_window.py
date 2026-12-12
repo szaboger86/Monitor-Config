@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from .audio_busy import close_holder, find_hdmi_holders
+from .audio_switch import describe_outputs
 from .command_utils import run_cmd, strip_ansi
 from .config import STATE_DIR
 from .continuous_monitor import (
@@ -243,6 +244,9 @@ class TroubleshootWindow(QWidget):
             self._run_and_show("kscreen", "kscreen-doctor -o")
             self._run_and_show("wpctl", "wpctl status")
             self._run_and_show("pactl-sinks", "pactl list short sinks")
+            self._append_section("=== Hangkimenetek – ténylegesen csatlakoztatott eszköz ===")
+            for line in describe_outputs(self.log_file) or ["(nincs adat)"]:
+                self._append(line)
             self._append_section("=== Diagnosztika kész ===")
         finally:
             self._set_buttons_enabled(True)

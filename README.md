@@ -122,7 +122,9 @@ Ezért a programban a Soundbar:
 - audioútvonal része is lehet;
 - géptől és kábelezéstől függően eltérő néven jelenhet meg.
 
-Profilváltás után a program (`audio_switch.py`) a `pactl` segítségével beállítja az alapértelmezett hangkimenetet: Soundbart tartalmazó profilnál a Soundbar sinkjét (a `harman`, `soundbar`, `hdmi` kulcsszavak valamelyikére illeszkedő sink), egyébként a beépített hangszórót, és a futó lejátszásokat is átmozgatja.
+Profilváltás után a program (`audio_switch.py`) a `pactl` segítségével beállítja az alapértelmezett hangkimenetet: Soundbart tartalmazó profilnál a Soundbar sinkjét, Film módban csatlakoztatott soundbar nélkül a TV HDMI-kimenetét, egyébként a beépített hangszórót, és a futó lejátszásokat is átmozgatja.
+
+A HDMI/DP sink neve (és a Plasma/WirePlumber átnevezése után a felirata is) csak a videókártya csatlakozóját jelöli, nem azt, ami rajta van. Ezért a program a soundbart a hangkártya aktív portjának eszközneve alapján ismeri fel (`pactl list cards`, port-tulajdonság `device.product.name`, az ELD-ből, pl. `LG TV SSCR2`), a `harman`, `citation`, `soundbar` kulcsszavakkal. Ha a porton nincs eszköznév, a sink feliratára illeszt. A Diagnosztika kiírja, melyik sinken milyen eszköz van.
 
 Az audioátirányítás hardver- és PipeWire-konfigurációfüggő; a hangváltás hibája a kijelzőváltás sikerét nem befolyásolja.
 
@@ -166,7 +168,7 @@ Mit tud:
 - profilváltó gombok (Laptop mód / Film / sorozat mód; a Zene gomb inaktív, tooltippel) — a gomb a `monitor-config --apply "<belső név>"` parancsot hívja, a váltási logika tehát egy helyen, a programban marad;
 - „Asztal helyreállítása” (`monitor-config --restart-shell`) és „Főablak megnyitása” gomb;
 - fogaskerék ikon a címsorban: a Beállítások ablak (`monitor-config --settings`);
-- állapotsorok: HDMI kimenet (`kscreen-doctor -o`), Soundbar sink állapota (`pactl`, ugyanazokkal a kulcsszavakkal, mint az `audio_switch.py`), eDP panel háttérvilágítása;
+- állapotsorok: HDMI kimenet (`kscreen-doctor -o`), Soundbar sink állapota és a tényleges hangkimenet neve (`pactl list sinks` + `pactl list cards`, ugyanazzal a port-alapú felismeréssel, mint az `audio_switch.py`), eDP panel háttérvilágítása;
 - kapcsoló a laptop kijelző idle-elsötétítéséhez (`edp-blank.service` felhasználói systemd-szolgáltatás — ez nem része a csomagnak, külön kell telepíteni);
 - a widget alján a telepített verziószám (`monitor-config --version`).
 

@@ -7,6 +7,42 @@ projektben hasonló tünet esetén) gyorsan visszakereshető legyen.
 
 
 
+## 2026-12-12 — 1.6.0 (LOQ)
+
+### Hiba: a TV hangkimenete „Harman Kardon Soundbar” néven látszott
+
+**Tünet:** Győrben (csak TV csatlakoztatva) a hangkimenet a hangerőszabályzóban
+és a widgetben „Soundbar” néven szerepelt, pedig a hang a TV-ből szólt.
+
+**Ok:** a `~/.config/wireplumber/wireplumber.conf.d/00-plasma-pa.conf`
+(a Plasma hangbeállításának átnevezése) az
+`alsa_output.pci-0000_01_00.1.hdmi-stereo` sinket nevezi el, ami a GPU első
+HDMI/DP hangcsatornája: otthon a soundbar, máshol a TV van rajta. A program
+a soundbart a sink feliratából és a puszta `hdmi` szóból ismerte fel, így
+bármilyen HDMI-eszközt soundbarnak hitt.
+
+**Javítás:**
+
+- `audio_switch.py`: új `list_output_devices()` — a sinkhez a hangkártya
+  aktív portjának eszközneve (`pactl list cards`, `device.product.name`, az
+  ELD-ből, pl. `LG TV SSCR2`) is társul, a párosítás `device.bus_path` +
+  port alapján. A soundbar felismerése erre illeszt
+  (`SOUNDBAR_DEVICE_KEYWORDS`: `harman`, `citation`, `soundbar`); ha a porton
+  nincs eszköznév, a feliratra (a `hdmi` szó nélkül).
+- Film módban csatlakoztatott soundbar nélkül a hang a TV-re megy (eddig a
+  hangváltás kimaradt).
+- A napló a cél eszköz valódi nevét is írja.
+- Diagnosztika (Hibaelhárítás ablak és `--diagnose`): új „Hangkimenetek –
+  ténylegesen csatlakoztatott eszköz” szakasz.
+- Plasmoid: a „Soundbar” sor a port-eszköznévből dolgozik („Nincs
+  csatlakoztatva”, ha nincs soundbar), a „Hangkimenet” sor a valódi nevet
+  mutatja (pl. `LG TV SSCR2 (HDMI)`).
+- Új tipp: „A HDMI hangkimenet neve nem azt mutatja, ami csatlakoztatva van”
+  (meglévő helyi tippmappába a Tippek → „Mellékeltek visszaállítása” hozza be).
+
+A WirePlumber-szabály nem lett módosítva (a hangerőszabályzó felirata így
+marad, amíg kézzel át nem nevezzük).
+
 ## 2026-12-11 — 1.5.2 (LOQ)
 
 ### Hiba: a deb egy megszűnt APT-forrást telepített, `apt update` 404-es hibával
