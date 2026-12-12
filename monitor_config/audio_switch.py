@@ -164,6 +164,25 @@ def _is_soundbar(dev):
     return any(k in haystack for k in SOUNDBAR_DEVICE_KEYWORDS)
 
 
+def hdmi_port_devices(logf=None):
+    """[(port_index, eszköznév), ...] a ténylegesen csatlakoztatott HDMI/DP portokról.
+
+    A port indexe (hdmi-output-N → N) megegyezik az ALSA `hdmi:CARD=..,DEV=N`
+    számával, így az mpv közvetlen ALSA-kimenete is ebből számolható.
+    A kártya aktív profiljától függetlenül minden csatlakoztatott portot lát.
+    """
+    result = []
+    for (_bus, port), name in _card_port_devices(logf).items():
+        m = re.match(r"hdmi-output-(\d+)$", port)
+        if m and name:
+            result.append((int(m.group(1)), name))
+    return sorted(result)
+
+
+def is_soundbar_name(name: str) -> bool:
+    return any(k in name.lower() for k in SOUNDBAR_DEVICE_KEYWORDS)
+
+
 def find_soundbar_sink(logf=None):
     for dev in list_output_devices(logf):
         if _is_hdmi(dev) and _is_soundbar(dev):
@@ -279,6 +298,8 @@ def switch_audio_for_profile(profile, logf=None) -> None:
     Best-effort hangkimenet-váltás a profil enabled_roles-a alapján.
     Sosem dob kivételt — a kijelzőváltás sikerét ez nem befolyásolhatja.
     """
+    from .mpv_config import refresh_for_connected_devices
+    refresh_for_connected_devices(logf)
     try:
         if not profile.get("switch_audio", True):
             log(logf, "[AUDIO] ez a profil nem vált hangkimenetet (a hangerőszabályzó szerinti marad)")

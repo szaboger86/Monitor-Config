@@ -24,14 +24,19 @@ BLOCK_START = "# >>> monitor-config: mpv hangkimenet (automatikusan kezelt, ne s
 BLOCK_END = "# <<< monitor-config: mpv hangkimenet <<<"
 
 # kulcs -> (megjelenő név, a blokkba kerülő sorok)
+# A soundbar és a TV DEV-száma csak tartalék (otthoni bekötés): a blokk
+# írásakor a ténylegesen csatlakoztatott eszköz portjából számoljuk
+# (lásd _resolved_lines), mert a szám a GPU csatlakozóját jelöli, nem az
+# eszközt — Győrben a TV a DEV=0-n van, otthon a DEV=1-en.
+HDMI_DEVICE_PREFIX = "audio-device=alsa/hdmi:CARD=NVidia,DEV="
 CHOICES: dict[str, tuple[str, list[str]]] = {
     "soundbar": (
         "Soundbar (HDMI/USB-C)",
-        ["ao=alsa", "audio-device=alsa/hdmi:CARD=NVidia,DEV=0"],
+        ["ao=alsa", HDMI_DEVICE_PREFIX + "0"],
     ),
     "tv": (
-        "LG TV (HDMI)",
-        ["ao=alsa", "audio-device=alsa/hdmi:CARD=NVidia,DEV=1"],
+        "TV (HDMI)",
+        ["ao=alsa", HDMI_DEVICE_PREFIX + "1"],
     ),
     "laptop": (
         "Laptop hangszóró",
@@ -85,12 +90,38 @@ def _replace_block(text: str, regex, start: str, end: str, lines: list[str] | No
     return text
 
 
+KEY_MARKER = "# kimenet: "
+
+
+def _resolved_lines(key: str) -> list[str]:
+    """A blokk sorai; soundbar/TV esetén a DEV a csatlakoztatott eszköz portja."""
+    lines = list(CHOICES[key][1])
+    if key not in ("soundbar", "tv"):
+        return [KEY_MARKER + key, *lines]
+    note = "nem észlelt eszköz, alapérték"
+    try:
+        from .audio_switch import hdmi_port_devices, is_soundbar_name
+        ports = hdmi_port_devices()
+        wanted = [(i, n) for i, n in ports if is_soundbar_name(n) == (key == "soundbar")]
+        if wanted:
+            index, name = wanted[0]
+            lines = [line if not line.startswith(HDMI_DEVICE_PREFIX) else HDMI_DEVICE_PREFIX + str(index)
+                     for line in lines]
+            note = name
+    except Exception:  # a felismerés hibája ne akadályozza a mentést
+        pass
+    return [f"{KEY_MARKER}{key} ({note})", *lines]
+
+
 def current_choice() -> str:
     """A fájlban lévő blokk alapján a jelenlegi választás kulcsa, vagy ''."""
     m = _BLOCK_RE.search(_read())
     if not m:
         return ""
-    for key, (_name, lines) in CHOICES.items():
+    mk = re.search(re.escape(KEY_MARKER) + r"(\w+)", m.group(0))
+    if mk and mk.group(1) in CHOICES:
+        return mk.group(1)
+    for key, (_name, lines) in CHOICES.items():  # régi, jelölő nélküli blokk
         if all(line in m.group(0) for line in lines):
             return key
     return ""
@@ -102,8 +133,24 @@ def apply_choice(key: str) -> None:
         raise ValueError(f"ismeretlen mpv kimenet: {key}")
     if key:
         _backup_once()
-    lines = CHOICES[key][1] if key else None
+    lines = _resolved_lines(key) if key else None
     _write(_replace_block(_read(), _BLOCK_RE, BLOCK_START, BLOCK_END, lines))
+
+
+def refresh_for_connected_devices(logf=None) -> None:
+    """Profilváltáskor: a beállított mpv-kimenet DEV-számának frissítése."""
+    from .log_utils import log
+    from .settings import MPV_OUTPUT, get_setting
+    try:
+        key = get_setting(MPV_OUTPUT) or ""
+        if key not in ("soundbar", "tv"):
+            return
+        apply_choice(key)
+        m = _BLOCK_RE.search(_read())
+        dev = re.search(re.escape(HDMI_DEVICE_PREFIX) + r"\d+", m.group(0)) if m else None
+        log(logf, f"[MPV] hangkimenet ({key}) frissítve: {dev.group(0) if dev else '?'}")
+    except Exception as e:
+        log(logf, "[MPV] mpv.conf frissítése sikertelen:", repr(e))
 
 
 def current_log() -> tuple[bool, bool]:

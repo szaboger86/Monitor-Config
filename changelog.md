@@ -43,6 +43,18 @@ bármilyen HDMI-eszközt soundbarnak hitt.
 A WirePlumber-szabály nem lett módosítva (a hangerőszabályzó felirata így
 marad, amíg kézzel át nem nevezzük).
 
+### Hiba: Győrben nem volt hang mpv-n a TV-n
+
+**Ok:** az mpv közvetlenül ALSA-n szól, rögzített eszközzel
+(`hdmi:CARD=NVidia,DEV=1` – az otthoni bekötés, ahol a TV a második
+csatornán van). Győrben a TV az első csatornán (DEV=0) van, a DEV=1 üres.
+
+**Javítás:** az mpv-blokk („Soundbar” / „TV (HDMI)”) a DEV számot a
+ténylegesen csatlakoztatott eszköz HDMI-portjából számolja
+(`audio_switch.hdmi_port_devices()`, hdmi-output-N → DEV=N), és minden
+profilváltáskor frissül (`mpv_config.refresh_for_connected_devices()`).
+A blokkban `# kimenet: tv (LG TV SSCR2)` jelölő mutatja, mire állt be.
+
 ## 2026-12-11 — 1.5.2 (LOQ)
 
 ### Hiba: a deb egy megszűnt APT-forrást telepített, `apt update` 404-es hibával
